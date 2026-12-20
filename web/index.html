@@ -24,6 +24,20 @@
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=4">
 <link rel="manifest" href="/site.webmanifest?v=4">
 <meta name="theme-color" content="#f8f8fa">
+<script data-inline>
+// Která část webu: města, nebo hory. Společné stránky existují jen jednou a zůstávají v části, ze které člověk přišel
+// (historie stránky, pak karta prohlížeče, pak odkazující stránka; jinak hory). Běží před vykreslením, aby nic neprobliklo.
+window.METEO_CITY = (() => {
+  const inCities = p => /^\/mesta(\/|$)/.test(p);
+  if (!/^\/(o-projektu|aladin|ochrana-soukromi)\/?$/.test(location.pathname)) return inCities(location.pathname);
+  let from = history.state && history.state.cast;
+  try { from = from || sessionStorage.getItem("cast"); } catch (e) {}
+  if (!from) try { const r = new URL(document.referrer); if (r.host === location.host && inCities(r.pathname)) from = "mesta"; } catch (e) {}
+  if (from === "mesta") document.documentElement.classList.add("cities-wait");
+  return from === "mesta";
+})();
+if (window.METEO_CITY) document.documentElement.classList.add("cities");
+</script>
 <style>
 /* Pohyb jen při interakci: karty se po najetí myší lehce zvednou a při kliknutí jemně zmáčknou.
    Načítání obsahu řeší skeletony, proto se karty při zobrazení neanimují. */
@@ -533,6 +547,8 @@ select { font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); bord
 @media (prefers-reduced-motion: reduce) { .ck { animation: none; } }
 /* města (/mesta/): bez horských ovladačů */
 .cities .side-tools, .cities .corr-wrap { display: none !important; }
+/* společná stránka otevřená z měst: podtitul loga počká, než ho skript přepíše na „meteogramy měst“ */
+.cities-wait .side .tag, .cities-wait #mobile-context { visibility: hidden; }
 .rhead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: center; padding: 28px 0 30px 8px; }
 /* mapa pohoří vedle nadpisu: vrstevnice okolí nejvyšší stanice */
 .rmap { margin: 0; border-radius: 22px; overflow: hidden; background: var(--paper);
@@ -1121,7 +1137,7 @@ h1, h2 { text-wrap: balance; }
       <p>Pokud souhlas dáte, načte se služba Google Analytics 4 od společnosti Google Ireland Limited. Ta pomocí cookies <code>_ga</code> a <code>_ga_80GPH2DQCN</code> (platnost až 2 roky) rozpozná opakované návštěvy a zaznamená, které stránky si prohlížíte, odkud jste přišli, typ zařízení a prohlížeče a přibližnou polohu podle IP adresy (na úrovni země či města). Samotnou IP adresu Google Analytics 4 neukládá. Údaje vidíme jen v souhrnných přehledech a uchováváme je 14 měsíců. Google může údaje zpracovávat i v USA na základě rámce EU–USA pro ochranu osobních údajů (Data Privacy Framework). Právním základem je váš souhlas podle čl. 6 odst. 1 písm. a) GDPR.</p>
       <p>Souhlas můžete kdykoli změnit nebo odvolat; po odvolání se měření zastaví. Vaše volba platí rok, pak se zeptáme znovu.</p>
       <p><button type="button" class="ckbtn" data-cookies>Nastavení cookies</button></p>
-      <p>V místním úložišti prohlížeče si web pamatuje jen to, co slouží přímo vám: naposledy otevřenou stanici nebo středisko (pro tlačítko „Pokračovat“), zda máte zapnutý přepočet teploty na nadmořskou výšku, zda máte v seznamu zvolené stanice, nebo střediska, a vaši volbu ohledně cookies (platí rok). Tyto údaje zůstávají ve vašem prohlížeči, k nám se neodesílají a vymažete je v nastavení prohlížeče odstraněním dat pro Meteogramy.cz.</p>
+      <p>V místním úložišti prohlížeče si web pamatuje jen to, co slouží přímo vám: naposledy otevřenou stanici nebo středisko (pro tlačítko „Pokračovat“), zda máte zapnutý přepočet teploty na nadmořskou výšku, zda máte v seznamu zvolené stanice, nebo střediska, a vaši volbu ohledně cookies (platí rok). Tyto údaje zůstávají ve vašem prohlížeči, k nám se neodesílají a vymažete je v nastavení prohlížeče odstraněním dat pro Meteogramy.cz. Do zavření karty si prohlížeč navíc pamatuje, zda jste v části pro hory, nebo pro města, aby vás v ní web nechal i na společných stránkách.</p>
     </section>
     <section>
       <h2>Když nám napíšete.</h2>
@@ -1191,7 +1207,11 @@ function chartEdges() {
 $("chart").addEventListener("scroll", chartEdges, { passive: true });
 new ResizeObserver(chartEdges).observe($("chart"));
 // města: /mesta/ a /mesta/<město>/ mají vlastní seznam po krajích, bez vazby na horskou část webu
-const CITY = /^\/mesta(\/|$)/.test(location.pathname);
+// a společné stránky (O projektu, ALADIN, soukromí) otevřené z měst; rozhoduje skript v hlavičce
+const CITY = window.METEO_CITY;
+const keepSection = () => { try { sessionStorage.setItem("cast", CITY ? "mesta" : "hory"); } catch (e) {} };
+keepSection();
+window.addEventListener("pageshow", e => { if (e.persisted) keepSection(); });
 const DATA = run => `/data/${run}/${CITY ? "mesta/" : ""}`;
 const placeHref = p => CITY ? `/mesta/${p.id}/` : `/${p.id}/`;
 const CITIES_TITLE = "Počasí ve městech – meteogramy ALADIN | Meteogramy.cz";
@@ -1321,6 +1341,7 @@ if (CITY) {
   $("q").placeholder = "Hledat město";
   $("q").setAttribute("aria-label", "Hledat město nebo kraj");
   $("site-nav").setAttribute("aria-label", "Města a nastavení předpovědi");
+  document.documentElement.classList.remove("cities-wait");
 }
 // oblíbené = stanice, které si za posledních 30 dní nejčastěji otevírají všichni návštěvníci (api/oblibene.php)
 const FAV_MAX = 4;
@@ -2421,12 +2442,14 @@ const RANGE_ALSO = { "Hrubý Jeseník": "Jeseníky" };
 // starší odkazy /#stanice vedou na /stanice/
 if (pagePath() === "/" && location.hash.length > 1) history.replaceState(null, "", `/${location.hash.slice(1)}/`);
 // co zobrazit: stránka z PAGES, úvod (/), pohoří (/krkonose/) nebo meteogram stanice (/praded/)
-const viewOf = () => CITY ? (pathId() ? "mg" : "cities") : PAGES[pagePath()] ? pagePath() : pagePath() === "/" ? "home" : RANGE_OF[pathId()] ? "range" : "mg";
+const viewOf = () => PAGES[pagePath()] ? pagePath() : CITY ? (pathId() ? "mg" : "cities") : pagePath() === "/" ? "home" : RANGE_OF[pathId()] ? "range" : "mg";
 
 // přepne pohled podle adresy; meteogram se při návratu překreslí na správnou šířku
 function route() {
   trackView();
   const v = viewOf();
+  // společná stránka si pamatuje svou část i pro tlačítka Zpět a Vpřed
+  if (PAGES[v]) history.replaceState({ ...history.state, cast: CITY ? "mesta" : "hory" }, "");
   mobileContext();
   $("mg").hidden = $("sinfo").hidden = $("stnotes").hidden = v !== "mg";
   if (CITY) $("stnotes").hidden = true;
@@ -2494,7 +2517,7 @@ document.addEventListener("click", e => {
   const href = a.getAttribute("href");
   // stránky webu (/, /praded/, /krkonose/, /o-projektu/) přepínáme bez nového načtení
   // města a hory jsou oddělené: přechod mezi nimi načte stránku znovu
-  if (CITY ? !/^\/mesta\/([a-z0-9-]+\/)?$/.test(href)
+  if (CITY ? !/^\/(mesta\/([a-z0-9-]+\/)?|(o-projektu|aladin|ochrana-soukromi)\/)$/.test(href)
     : !/^\/([a-z0-9-]+\/)?(\?stredisko=[a-z0-9-]+)?$/.test(href) || href.startsWith("/mesta/")) return;
   e.preventDefault();
   go(href);
