@@ -12,6 +12,7 @@ from pathlib import Path
 import posixpath
 import re
 import stat
+import time
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / 'web'
@@ -22,6 +23,8 @@ SKIP = ('data/', 'api/stats/')
 # otisky nahraných souborů na hostingu; nahrává se jen to, co se od minula změnilo
 MANIFEST = '.deploy-manifest.json'
 RUN = re.compile(r'20\d{8}')
+# pauzy mezi pokusy o připojení k hostingu v sekundách; celkem přečkají výpadek kolem 10 minut
+CONNECT_WAITS = (20, 60, 120, 240)
 
 
 def read_runs(raw, key='runs'):
@@ -210,6 +213,27 @@ def site_files(static):
     return files
 
 
+def connect(client, config, waits=CONNECT_WAITS):
+    """Připojení k hostingu s opakováním: server občas pár minut neodpovídá a celá aktualizace kvůli tomu padala.
+    Odmítnuté heslo ani cizí klíč serveru se neopakují."""
+    import paramiko
+    for wait in (*waits, None):
+        try:
+            return client.connect(
+                config['SFTP_HOST'], port=int(config['SFTP_PORT']),
+                username=config['SFTP_USER'], password=config['SFTP_PASSWORD'],
+                look_for_keys=False, allow_agent=False, timeout=30,
+                auth_timeout=30, banner_timeout=30,
+            )
+        except (paramiko.AuthenticationException, paramiko.BadHostKeyException):
+            raise
+        except (OSError, EOFError, paramiko.SSHException) as error:
+            if wait is None:
+                raise
+            print(f'Hosting neodpovídá ({type(error).__name__}), další pokus za {wait} s.', flush=True)
+            time.sleep(wait)
+
+
 def main():
     import paramiko
     import build_pages
@@ -230,12 +254,7 @@ def main():
     with paramiko.SSHClient() as client:
         client.load_host_keys(str(ROOT / 'meteogram' / 'hosting_known_hosts'))
         client.set_missing_host_key_policy(paramiko.RejectPolicy())
-        client.connect(
-            config['SFTP_HOST'], port=int(config['SFTP_PORT']),
-            username=config['SFTP_USER'], password=config['SFTP_PASSWORD'],
-            look_for_keys=False, allow_agent=False, timeout=30,
-            auth_timeout=30, banner_timeout=30,
-        )
+        connect(client, config)
         client.get_transport().set_keepalive(30)
         with client.open_sftp() as sftp:
             sftp.chdir(posixpath.join(remote, 'data'))
