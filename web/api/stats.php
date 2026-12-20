@@ -6,7 +6,7 @@
 // Přehled zobrazuje /sprava-webu-meteo/. Soubory leží v api/stats/, kam není přímý přístup.
 
 const KEEP_DAYS = 400;   // jak dlouho držet denní součty
-const MAX_KEYS = 300;    // strop klíčů v jedné kategorii za den (ochrana proti zahlcení)
+const MAX_KEYS = 800;    // strop klíčů v jedné kategorii za den (ochrana proti zahlcení)
 $dir = __DIR__ . '/stats';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -39,9 +39,9 @@ if (isset($_POST['e'])) {
     done();
 }
 
-// jen existující stránky webu: úvod nebo vygenerovaná složka s index.html
+// jen existující stránky webu: úvod nebo vygenerovaná složka s index.html (města leží o úroveň níž v /mesta/)
 $path = (string)($_POST['p'] ?? '');
-if (!preg_match('~^/([a-z0-9-]{1,80}/)?$~', $path)) done(400);
+if (!preg_match('~^/(mesta/)?([a-z0-9-]{1,80}/)?$~', $path)) done(400);
 if ($path !== '/' && !is_file(dirname(__DIR__) . $path . 'index.html')) done(400);
 
 function source($ref) {

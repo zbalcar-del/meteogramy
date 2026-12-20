@@ -214,9 +214,10 @@ function dashboard($span, $ROOT, $STATS) {
     $todayStats = read_json("$STATS/days/" . date('Y-m-d') . '.json');
 
     // názvy stanic a pohoří z posledního běhu modelu
-    $run = read_json("$ROOT/data/index.json")['runs'][0] ?? '';
+    $index = read_json("$ROOT/data/index.json");
+    $run = $index['runs'][0] ?? '';
     $names = ['/' => 'Úvod', '/snehove-zpravodajstvi/' => 'Sněhové zpravodajství', '/lavinova-predpoved/' => 'Lavinová předpověď',
-              '/zimy-na-horach/' => 'Zimy na horách', '/historie-zim/' => 'Zimy na horách (stará adresa)', '/o-projektu/' => 'O projektu', '/ochrana-soukromi/' => 'Ochrana soukromí'];
+              '/zimy-na-horach/' => 'Zimy na horách', '/historie-zim/' => 'Zimy na horách (stará adresa)', '/o-projektu/' => 'O projektu', '/aladin/' => 'Model ALADIN', '/mesta/' => 'Města', '/ochrana-soukromi/' => 'Ochrana soukromí'];
     $places = preg_match('/^20\d{8}$/', $run) ? (read_json("$ROOT/data/$run/index.json")['places'] ?? []) : [];
     $rangeOf = $subOf = [];
     foreach ($places as $p) {
@@ -225,6 +226,12 @@ function dashboard($span, $ROOT, $STATS) {
         $names['/' . slugify($p['range']) . '/'] ??= $p['range'];
         $subOf["/{$p['id']}/"] = $p['range'];
         $subOf['/' . slugify($p['range']) . '/'] = 'pohoří';
+    }
+    // města mají vlastní seznam a publikují se až po horách, proto i vlastní nejnovější běh
+    $cityRun = $index['mesta'][0] ?? '';
+    foreach (preg_match('/^20\d{8}$/', $cityRun) ? (read_json("$ROOT/data/$cityRun/mesta/index.json")['places'] ?? []) : [] as $p) {
+        $names["/mesta/{$p['id']}/"] = $p['name'];
+        $subOf["/mesta/{$p['id']}/"] = 'město';
     }
     $refNames = ['(přímo)' => 'Přímo, záložky a aplikace', 'google' => 'Google', 'seznam.cz' => 'Seznam', 'bing.com' => 'Bing',
                  'facebook.com' => 'Facebook', 'instagram.com' => 'Instagram', 'x.com' => 'X (Twitter)', 'chatgpt.com' => 'ChatGPT',
@@ -259,7 +266,7 @@ function dashboard($span, $ROOT, $STATS) {
         'today' => ['uv' => $todayStats['uv'] ?? 0, 'pv' => $todayStats['pv'] ?? 0],
         'mobile' => ($cur['dev']['mobil'] ?? 0) + ($cur['dev']['tablet'] ?? 0),
         'daily' => $daily, 'hours' => $cur['hours'],
-        // stránky: [název, počet, pohoří stanice nebo „pohoří“ u stránky pohoří]
+        // stránky: [název, počet, pohoří stanice, „pohoří“ u stránky pohoří nebo „město“]
         'pages' => array_map(fn($x) => [$names[$x[0]] ?? $x[0], $x[1], $subOf[$x[0]] ?? ''], ranked($cur['pages'], fn($k) => $k)),
         'refs' => ranked($cur['refs'], fn($k) => $refNames[$k] ?? $k),
         'dev' => ranked($cur['dev'], fn($k) => $devNames[$k] ?? $k),
