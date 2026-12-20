@@ -449,6 +449,15 @@ select { font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); bord
 .hc-f svg { transition: transform .15s; }
 .hc:hover .hc-f { background: var(--accent); color: #fff; }
 .hc:hover .hc-f svg { transform: translateX(2px); }
+/* oznámení novinky nahoře na úvodní stránce */
+.news { display: flex; align-items: center; gap: 4px; margin: 0 0 8px; padding: 0 4px 0 0; border-radius: 14px; background: var(--accent-bg); }
+.news[hidden] { display: none; }
+.news a { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 11px; padding: 12px 6px 12px 16px; color: var(--ink); text-decoration: none; font-size: 15px; line-height: 1.4; }
+.news a svg { flex: 0 0 auto; color: var(--accent); }
+.news em { font-style: normal; font-weight: 600; color: var(--accent); }
+.news a:hover em { text-decoration: underline; }
+.news button { flex: 0 0 auto; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: #6e6e73; cursor: pointer; }
+.news button:hover { color: var(--ink); }
 .home .eyebrow { font-size: 14px; font-weight: 600; color: #86868b; margin: 0 0 10px; }
 .home h1 { font-size: 44px; line-height: 1.08; letter-spacing: -.03em; font-weight: 700; margin: 0 0 14px; }
 .home .lead, .home .origin { font-size: 19px; color: #6e6e73; }
@@ -856,6 +865,12 @@ h1, h2 { text-wrap: balance; }
   <main class="main">
 
   <section class="home" id="home">
+    <!-- oznámení novinky; zavření si pamatuje prohlížeč (localStorage news), nová zpráva = nová hodnota data-news -->
+    <div class="news" id="news" data-news="mesta">
+      <a href="/mesta/"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 20.5h18M4.5 20.5v-9l4.5-3 4.5 3v9M13.5 20.5V6.5l6-3v17"/><path d="M8 14.5h2M16.5 9.5v.01M16.5 13.5v.01" stroke-linecap="round"/></svg><span><b>Nově i&nbsp;města.</b> Připravili jsme pro vás meteogramy ALADIN pro 206 českých měst. <em>Zobrazit&nbsp;města&nbsp;→</em></span></a>
+      <button type="button" id="newsx" aria-label="Zavřít oznámení"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 1.5l7 7m0-7l-7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+    </div>
+    <script data-inline>try { const n = document.getElementById("news"); n.hidden = localStorage.getItem("news") === n.dataset.news; } catch (e) {}</script>
     <div class="hhero">
       <div>
       <p class="eyebrow">Předpověď pro české hory</p>
@@ -1137,7 +1152,7 @@ h1, h2 { text-wrap: balance; }
       <p>Pokud souhlas dáte, načte se služba Google Analytics 4 od společnosti Google Ireland Limited. Ta pomocí cookies <code>_ga</code> a <code>_ga_80GPH2DQCN</code> (platnost až 2 roky) rozpozná opakované návštěvy a zaznamená, které stránky si prohlížíte, odkud jste přišli, typ zařízení a prohlížeče a přibližnou polohu podle IP adresy (na úrovni země či města). Samotnou IP adresu Google Analytics 4 neukládá. Údaje vidíme jen v souhrnných přehledech a uchováváme je 14 měsíců. Google může údaje zpracovávat i v USA na základě rámce EU–USA pro ochranu osobních údajů (Data Privacy Framework). Právním základem je váš souhlas podle čl. 6 odst. 1 písm. a) GDPR.</p>
       <p>Souhlas můžete kdykoli změnit nebo odvolat; po odvolání se měření zastaví. Vaše volba platí rok, pak se zeptáme znovu.</p>
       <p><button type="button" class="ckbtn" data-cookies>Nastavení cookies</button></p>
-      <p>V místním úložišti prohlížeče si web pamatuje jen to, co slouží přímo vám: naposledy otevřenou stanici nebo středisko (pro tlačítko „Pokračovat“), zda máte zapnutý přepočet teploty na nadmořskou výšku, zda máte v seznamu zvolené stanice, nebo střediska, a vaši volbu ohledně cookies (platí rok). Tyto údaje zůstávají ve vašem prohlížeči, k nám se neodesílají a vymažete je v nastavení prohlížeče odstraněním dat pro Meteogramy.cz. Do zavření karty si prohlížeč navíc pamatuje, zda jste v části pro hory, nebo pro města, aby vás v ní web nechal i na společných stránkách.</p>
+      <p>V místním úložišti prohlížeče si web pamatuje jen to, co slouží přímo vám: naposledy otevřenou stanici nebo středisko (pro tlačítko „Pokračovat“), zda máte zapnutý přepočet teploty na nadmořskou výšku, zda máte v seznamu zvolené stanice, nebo střediska, zda jste zavřeli oznámení o novince, a vaši volbu ohledně cookies (platí rok). Tyto údaje zůstávají ve vašem prohlížeči, k nám se neodesílají a vymažete je v nastavení prohlížeče odstraněním dat pro Meteogramy.cz. Do zavření karty si prohlížeč navíc pamatuje, zda jste v části pro hory, nebo pro města, aby vás v ní web nechal i na společných stránkách.</p>
     </section>
     <section>
       <h2>Když nám napíšete.</h2>
@@ -1349,6 +1364,10 @@ const slug = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase
 // dokud statistika nemá dost stanic, doplní se známé horské stanice
 const FAV_FALLBACK = ["snezka-postovna", "praded", "lysa-hora", "churanov", "klinovec", "labska-bouda"];
 try { localStorage.removeItem("visits"); } catch (e) {}
+$("newsx").addEventListener("click", () => {
+  $("news").hidden = true;
+  try { localStorage.setItem("news", $("news").dataset.news); } catch (e) {}
+});
 
 // Souhlas s cookies. Dokud není vyplněné ANALYTICS_ID, web nic neměří a karta se sama neukáže
 // (otevře ji jen odkaz Cookies). Po doplnění ID se zeptá každého návštěvníka a Google Analytics
