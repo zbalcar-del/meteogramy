@@ -125,7 +125,7 @@ class Measurements(unittest.TestCase):
         client.__enter__.return_value = client
         paramiko = types.SimpleNamespace(SSHClient=lambda: client, RejectPolicy=lambda: None)
         forecast = types.SimpleNamespace(list_runs=lambda: {'2026110300': {'temperature': 1}},
-                                         FIELDS=['temperature'], OROGRAPHY='temperature')
+                                         FIELDS=['temperature'], OROGRAPHY='temperature', CITIES=[])
         pages = MagicMock()
         environment = {'SFTP_HOST': 'example', 'SFTP_PORT': '22', 'SFTP_USER': 'test',
                        'SFTP_PASSWORD': 'test', 'SFTP_REMOTE_DIR': '/public_html',

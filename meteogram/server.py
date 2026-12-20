@@ -11,6 +11,9 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+# města (/mesta/): fetch.py proměnnou čte při importu
+os.environ.setdefault("METEOGRAMY_MESTA", "1")
+
 import build_pages
 import fetch
 import snow
@@ -44,7 +47,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 def build():
     try:
-        build_pages.main(SITE)
+        build_pages.main(SITE, cities=True)
     except Exception as e:
         fetch.log(f"generování stránek selhalo: {e}")
 

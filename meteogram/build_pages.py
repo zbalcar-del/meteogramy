@@ -45,7 +45,7 @@ AVALANCHE_DESC = 'Lavinová předpověď Horské služby ČR pro Krkonoše a Jes
 WINTERS_PATH = '/zimy-na-horach/'
 WINTERS_TITLE = 'Zimy na horách – Krkonoše a Hrubý Jeseník | Meteogramy.cz'
 WINTERS_DESC = 'Výška sněhu na horských stanicích ČHMÚ v Krkonoších a Hrubém Jeseníku za všechny zimy od konce 19. století.'
-RESERVED = {'data', 'api', 'assets', 'sprava-webu-meteo', SNOW_PATH.strip('/'), AVALANCHE_PATH.strip('/'), WINTERS_PATH.strip('/'), *PAGES}
+RESERVED = {'data', 'api', 'assets', 'sprava-webu-meteo', 'mesta', SNOW_PATH.strip('/'), AVALANCHE_PATH.strip('/'), WINTERS_PATH.strip('/'), *PAGES}
 # AI asistenti a jejich vyhledávače, kterým robots.txt výslovně povoluje přístup
 AI_BOTS = ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'Claude-User',
            'PerplexityBot', 'Perplexity-User', 'Google-Extended', 'Applebot-Extended', 'CCBot']
@@ -226,7 +226,7 @@ def fill(html, el_id, inner, attrs=''):
 
 
 def visible(html, show):
-    for el_id in ('home', 'range', 'mg', 'sinfo', 'stnotes', 'about', 'aladin', 'privacy', 'snow', 'avalanche', 'winters'):
+    for el_id in ('home', 'range', 'cities', 'mg', 'sinfo', 'stnotes', 'about', 'aladin', 'privacy', 'snow', 'avalanche', 'winters'):
         html, n = re.subn(rf'id="{el_id}"( hidden)?', f'id="{el_id}"' + ('' if el_id in show else ' hidden'), html, count=1)
         assert n == 1, el_id
     return html
@@ -376,7 +376,122 @@ a.btn { display: inline-block; padding: 11px 20px; border-radius: 12px; backgrou
 '''
 
 
-def main(out=ROOT / 'build' / 'site', data=WEB / 'data'):
+def city_info(m, cities, series, times, run):
+    """Stejně jako cityInfo() v index.html: denní přehled, údaje o městě a města v okolí."""
+    rows = ''
+    if series:
+        for g in daily(times, series):
+            frm = f' <small>od {g["from"]} h</small>' if g['from'] > 0 else ''
+            rows += (f'<tr><td>{g["label"]}{frm}</td><td>{deg(min(g["t"]))} / <span class="tx">{deg(max(g["t"]))}</span></td>'
+                     f'<td>{js_round(g["gust"])} m/s</td><td>{"–" if g["prec"] < 0.1 else num(g["prec"]) + " mm"}</td>'
+                     f'<td>{"–" if g["snow"] < 0.5 else str(js_round(g["snow"])) + " cm"}</td><td class="hm">{num(g["sun"])} h</td></tr>')
+    lt = local(run)
+    near = sorted((p for p in cities if p['id'] != m['id']), key=lambda p: km(m, p))[:6]
+    geo = lambda v: f'{v:.4f}'.replace('.', ',')
+    spec = [('Kraj', escape(m['kraj'])),
+            *([('Okres', escape(m['okres']))] if m['okres'] != m['kraj'] else []),
+            ('Nadmořská výška', f'{m["alt"]} m n. m. (střed města)'),
+            ('Souřadnice', f'{geo(m["lat"])}° s. š., {geo(m["lon"])}° v. d.'),
+            ('Bod modelu', f'{m["node"]["alt"]} m n. m., {num(m["node"]["dist"])} km od středu města'),
+            ('Model', 'ALADIN CZ, ČHMÚ'),
+            ('Předpověď', '3 dny po hodinách, 4× denně'),
+            ('Veličiny', 'teplota, vítr a nárazy, srážky, sníh, vlhkost, tlak, oblačnost')]
+    return (
+        f'<div><h2>Předpověď po dnech</h2><table class="days"><thead><tr><th>Den</th><th>Teplota</th><th>Nárazy</th>'
+        f'<th>Srážky</th><th>Sníh</th><th class="hm">Slunce</th></tr></thead><tbody>{rows}</tbody></table>'
+        f'<p class="src">Model ALADIN CZ, běh {lt.day}. {lt.month}. {lt.hour:02d}:00 {tz_name(lt)}. '
+        f'Teplota ve výšce uzlu modelu {m["node"]["alt"]} m.</p></div>'
+        '<div><h2>O městě</h2><dl class="spec">' + ''.join(f'<div><dt>{k}</dt><dd>{v}</dd></div>' for k, v in spec) + '</dl>'
+        '<h2>Města v okolí</h2><nav class="near" aria-label="Města v okolí">'
+        + ''.join(f'<a href="/mesta/{p["id"]}/">{escape(p["name"])} <small>{num(km(m, p), 0)} km</small></a>' for p in near)
+        + '</nav><a class="more" href="/mesta/">Všechna města →</a></div>')
+
+
+CS_ORDER = 'aábcčdďeéěfghiíjklmnňoópqrřsštťuúůvwxyýzž'
+CS_BASE = {'á': 'a', 'ď': 'd', 'é': 'e', 'ě': 'e', 'í': 'i', 'ň': 'n', 'ó': 'o', 'ť': 't', 'ú': 'u', 'ů': 'u', 'ý': 'y'}
+
+
+def cs_key(text):
+    """Řazení podle české abecedy jako localeCompare(…, "cs") v index.html: č, ř, š, ž a ch jsou samostatná písmena."""
+    t = text.lower().replace('ch', 'h\uffff')
+    primary = tuple(99 if c == '\uffff' else -1 if c == ' ' else
+                    CS_ORDER.index(CS_BASE.get(c, c)) if CS_BASE.get(c, c) in CS_ORDER else 100 + ord(c) for c in t)
+    # ch řadíme hned za h: h + znak s vysokou vahou
+    return primary, tuple(CS_ORDER.index(c) if c in CS_ORDER else ord(c) for c in t if c != '\uffff')
+
+
+def cities_word(n):
+    return f'{n} {"město" if n == 1 else "města" if n < 5 else "měst"}'
+
+
+def write_city_pages(out, data, run_id):
+    """Města: /mesta/ a /mesta/<město>/, zatím noindex a mimo sitemap. Vrací počet stránek (0 = běh města nemá).
+    Stejný obsah jako citiesView() a cityInfo() v index.html."""
+    folder = data / run_id / 'mesta'
+    if not (folder / 'index.json').exists():
+        return 0
+    meta = json.loads((folder / 'index.json').read_text())
+    summary = json.loads((folder / 'summary.json').read_text())
+    cities, run, times = meta['places'], meta['run'], summary['times']
+    # stejná šablona jako u hor, aby obě části webu sdílely jeden soubor se stylem a skriptem
+    places = json.loads((data / run_id / 'index.json').read_text())['places']
+    template = fill_counts((WEB / 'index.html').read_text(), places)
+    template = template.replace('<html lang="cs">', '<html lang="cs" class="cities">', 1)
+    if 'name="robots" content="noindex' not in template:
+        template = template.replace('<link rel="canonical"', '<meta name="robots" content="noindex">\n<link rel="canonical"', 1)
+    template = template.replace('<div class="tag">horské meteogramy</div>', '<div class="tag">meteogramy měst</div>', 1)
+    template = template.replace('id="mobile-context">horské meteogramy<', 'id="mobile-context">meteogramy měst<', 1)
+    template = re.sub(r'<a class="logo" href="/"', '<a class="logo" href="/mesta/"', template)
+    # Praha je na velké kartě nahoře (CITY_FEATURED v index.html), v seznamu krajů není
+    rest = [c for c in cities if c['id'] != 'praha']
+    krajs = sorted({c['kraj'] for c in rest}, key=cs_key)
+    by_kraj = [(k, sorted((c for c in rest if c['kraj'] == k), key=lambda c: cs_key(c['name']))) for k in krajs]
+
+    path = '/mesta/'
+    html = visible(template, {'cities'})
+    html = fill(html, 'clist', ''.join(
+        f'<div class="sech"><h2>{escape(k)}</h2><span>{cities_word(len(cs))}</span></div><div class="hl">'
+        + ''.join(card({**c, 'href': f'/mesta/{c["id"]}/'}, summary_row(c, summary['places'][c['id']], times))
+                  for c in cs if c['id'] in summary['places']) + '</div>' for k, cs in by_kraj), f' data-run="{run_id}"')
+    write(out, path, page(html, path, 'Počasí ve městech – meteogramy ALADIN | Meteogramy.cz',
+                          f'Hodinová předpověď počasí z modelu ALADIN pro {len(cities)} českých měst: teplota, vítr a nárazy, srážky a sníh na 3 dny.',
+                          modified=run, extra=[crumbs(('Meteogramy.cz', '/'), ('Města', path))]))
+    for c in cities:
+        path = f'/mesta/{c["id"]}/'
+        okres = f' · okres {escape(c["okres"])}' if c['okres'] != c['kraj'] else ''
+        html = visible(template, {'mg', 'sinfo'})
+        html = fill(html, 'title', escape(c['name']))
+        html = fill(html, 'sub', f'{escape(c["kraj"])} · <b>{c["alt"]} m n. m.</b>{okres}')
+        html = fill(html, 'sinfo', city_info(c, cities, summary['places'].get(c['id']), times, run))
+        title = f'Počasí {c["name"]} – meteogram ALADIN, předpověď po hodinách | Meteogramy.cz'
+        desc = (f'Počasí {c["name"]} ({c["kraj"]}, {c["alt"]} m n. m.): meteogram ALADIN a hodinová předpověď na 3 dny – '
+                'teplota, vítr a nárazy, srážky, sníh, tlak a oblačnost. Data ČHMÚ.')
+        place = {'@type': 'Place', '@id': f'{SITE}{path}#misto', 'name': c['name'],
+                 'geo': {'@type': 'GeoCoordinates', 'latitude': c['lat'], 'longitude': c['lon'], 'elevation': c['alt']},
+                 'containedInPlace': {'@type': 'Place', 'name': c['kraj']}}
+        write(out, path, page(html, path, title, desc, about={'@id': place['@id']}, modified=run,
+                              extra=[place, crumbs(('Meteogramy.cz', '/'), ('Města', '/mesta/'), (c['name'], path))]))
+    return len(cities) + 1
+
+
+def fill_counts(template, places):
+    """Počty míst v popisech, úvodu a O projektu podle aktuálního seznamu."""
+    stations_ = [p for p in places if not is_resort(p)]
+    resorts = [p for p in places if is_resort(p)]
+    # běh spočítaný před přidáním středisek je ještě nemá: počet ze seznamu středisek (build_resorts.py)
+    resorts_file = ROOT / 'meteogram' / 'resorts.json'
+    n_resorts = len(resorts) or (sum('same' not in r for r in json.loads(resorts_file.read_text())) if resorts_file.exists() else 0)
+    for old, new in (('109 horských stanic ČHMÚ a 123 lyžařských středisek', f'{len(stations_)} horských stanic ČHMÚ a {n_resorts} lyžařských středisek'),
+                     ('<span id="hcount">109</span>', f'<span id="hcount">{len(stations_)}</span>'),
+                     ('<span id="rcount">123</span>', f'<span id="rcount">{n_resorts}</span>'),
+                     ('<b id="fstations">109</b>', f'<b id="fstations">{len(stations_)}</b>'),
+                     ('<b id="fresorts">123</b>', f'<b id="fresorts">{n_resorts}</b>')):
+        assert old in template, old
+        template = template.replace(old, new)
+    return template
+
+
+def main(out=ROOT / 'build' / 'site', data=WEB / 'data', cities=False):
     template = (WEB / 'index.html').read_text()
     hidden = 'name="robots" content="noindex' in template
     runs = json.loads((data / 'index.json').read_text())['runs']
@@ -397,17 +512,7 @@ def main(out=ROOT / 'build' / 'site', data=WEB / 'data'):
     urls = []
 
     # úvod
-    # počty míst v popisech, úvodu a O projektu podle aktuálního seznamu
-    # běh spočítaný před přidáním středisek je ještě nemá: počet ze seznamu středisek (build_resorts.py)
-    resorts_file = ROOT / 'meteogram' / 'resorts.json'
-    n_resorts = len(resorts) or (sum('same' not in r for r in json.loads(resorts_file.read_text())) if resorts_file.exists() else 0)
-    for old, new in (('109 horských stanic ČHMÚ a 123 lyžařských středisek', f'{len(stations_)} horských stanic ČHMÚ a {n_resorts} lyžařských středisek'),
-                     ('<span id="hcount">109</span>', f'<span id="hcount">{len(stations_)}</span>'),
-                     ('<span id="rcount">123</span>', f'<span id="rcount">{n_resorts}</span>'),
-                     ('<b id="fstations">109</b>', f'<b id="fstations">{len(stations_)}</b>'),
-                     ('<b id="fresorts">123</b>', f'<b id="fresorts">{n_resorts}</b>')):
-        assert old in template, old
-        template = template.replace(old, new)
+    template = fill_counts(template, places)
     html = fill(template, 'hranges', range_links(stations_))
     write(out, '/', page(html, '/', re.search(r'<title>(.*?)</title>', template).group(1),
                          re.search(r'<meta name="description" content="([^"]*)">', template).group(1), modified=modified))
@@ -549,7 +654,9 @@ def main(out=ROOT / 'build' / 'site', data=WEB / 'data'):
         f'- [Ochrana soukromí]({SITE}/ochrana-soukromi/)',
         '',
     ]))
-    print(f'Vygenerováno {len(urls)} stránek do {out}.', flush=True)
+    # města jen na požádání (update_hosting.py je publikuje zvlášť až po horách); do sitemap ani llms.txt zatím nepatří
+    n_cities = write_city_pages(out, data, runs[0]) if cities else 0
+    print(f'Vygenerováno {len(urls)} stránek do {out}.' + (f' Města: {n_cities} stránek.' if n_cities else ''), flush=True)
     return out
 
 

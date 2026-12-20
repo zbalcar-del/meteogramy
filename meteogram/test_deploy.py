@@ -48,6 +48,21 @@ class ManualDeployTests(unittest.TestCase):
             self.assertEqual(json.loads((data / 'index.json').read_text())['runs'], ['2026110400'])
             self.assertEqual(builder.main.call_args.args[0], root / 'build/manual-deploy/site')
 
+    def test_cities_are_built_only_when_latest_run_has_them(self):
+        for mesta, expected in ((['2026110400'], True), (['2026110318'], False), (None, False)):
+            requested = []
+            def reader(path):
+                requested.append(path)
+                doc = {'runs': ['2026110400', '2026110318']}
+                if mesta:
+                    doc['mesta'] = mesta
+                return json.dumps(doc if path == 'index.json' else {}).encode()
+            builder = MagicMock()
+            with tempfile.TemporaryDirectory() as directory, patch.dict('sys.modules', {'build_pages': builder}):
+                deploy.prepare_pages(Path(directory), reader)
+            self.assertEqual(builder.main.call_args.kwargs['cities'], expected)
+            self.assertEqual('2026110400/mesta/summary.json' in requested, expected)
+
     def test_invalid_run_cannot_request_paths_or_upload(self):
         for runs in ([], ['../../secret'], ['2026110400/other'], '2026110400'):
             builder = MagicMock()

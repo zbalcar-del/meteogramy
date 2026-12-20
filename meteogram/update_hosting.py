@@ -2,6 +2,7 @@
 
 Plánovaný běh (každou hodinu; cron GitHubu nebo externí repository_dispatch) nahraje nový běh modelu a s ním přegenerované stránky stanic.
 Push nebo ruční spuštění navíc nasadí statické soubory z web/ a stránky vygeneruje vždy.
+Města (/mesta/, zapíná METEOGRAMY_MESTA=1) se publikují až nakonec, aby nezdržela ani neohrozila horskou část.
 """
 
 import hashlib
@@ -23,8 +24,10 @@ MANIFEST = '.deploy-manifest.json'
 RUN = re.compile(r'20\d{8}')
 
 
-def read_runs(raw):
-    runs = json.loads(raw)['runs']
+def read_runs(raw, key='runs'):
+    """Seznam běhů z index.json; key='mesta' jsou běhy, které mají publikovaná i města (klíč může chybět)."""
+    doc = json.loads(raw)
+    runs = doc.get('mesta', []) if key == 'mesta' else doc[key]
     if not isinstance(runs, list) or any(not isinstance(run, str) or not RUN.fullmatch(run) for run in runs):
         raise ValueError('Neplatný seznam běhů modelu.')
     return runs
@@ -66,7 +69,28 @@ def restore_latest(sftp, raw, runs):
     (DATA / 'index.json').write_bytes(raw)
 
 
-def publish(sftp, previous_runs):
+def make_dir(sftp, path):
+    try:
+        sftp.mkdir(path)
+    except OSError:
+        # Adresář mohl zůstat po přerušeném přenosu. Soubory znovu přepíšeme.
+        if not stat.S_ISDIR(sftp.stat(path).st_mode):
+            raise
+
+
+def switch_index(sftp, runs, city_runs):
+    """Atomicky přepne veřejný seznam běhů; města jen u běhů, které je na hostingu opravdu mají."""
+    doc = {'runs': runs}
+    mesta = [run for run in runs if run in city_runs]
+    if mesta:
+        doc['mesta'] = mesta
+    with sftp.open('.index.json.uploading', 'wb') as target:
+        target.write(json.dumps(doc).encode())
+    # OpenSSH posix-rename nahradí index jednou operací. Bez podpory bezpečně selže.
+    sftp.posix_rename('.index.json.uploading', 'index.json')
+
+
+def publish(sftp, previous_runs, city_runs=()):
     """Nejprve dokončí nové adresáře, potom atomicky přepne veřejný seznam běhů."""
     runs = read_runs((DATA / 'index.json').read_bytes())
     if not runs:
@@ -77,20 +101,54 @@ def publish(sftp, previous_runs):
     for run in runs:
         if run in previous_runs:
             continue
-        try:
-            sftp.mkdir(run)
-        except OSError:
-            # Adresář mohl zůstat po přerušeném přenosu. Soubory znovu přepíšeme.
-            if not stat.S_ISDIR(sftp.stat(run).st_mode):
-                raise
+        make_dir(sftp, run)
         for source in sorted((DATA / run).glob('*.json')):
             sftp.put(str(source), f'{run}/{source.name}')
-    sftp.put(str(DATA / 'index.json'), '.index.json.uploading')
-    # OpenSSH posix-rename nahradí index jednou operací. Bez podpory bezpečně selže.
-    sftp.posix_rename('.index.json.uploading', 'index.json')
+    switch_index(sftp, runs, city_runs)
     print(f'Publikován běh {runs[0]}.', flush=True)
     # Starší adresáře na hostingu nemažeme; veřejný index drží KEEP_RUNS běhů.
     return True
+
+
+def publish_cities(sftp, runs, city_runs):
+    """Nahraje města nejnovějšího běhu a teprve potom je přidá do veřejného seznamu."""
+    run = runs[0]
+    sources = sorted((DATA / run / 'mesta').glob('*.json'))
+    if not {'index.json', 'summary.json'} <= {source.name for source in sources}:
+        raise RuntimeError(f'Chybí zpracovaná města běhu {run}; publikace měst zrušena.')
+    make_dir(sftp, f'{run}/mesta')
+    for source in sources:
+        sftp.put(str(source), f'{run}/mesta/{source.name}')
+    switch_index(sftp, runs, [run, *city_runs])
+    print(f'Publikována města běhu {run}.', flush=True)
+
+
+def update_cities(client, remote, runs, city_runs):
+    """Města po dokončení horské části: data nejnovějšího běhu (pokud na hostingu chybí) a stránky /mesta/."""
+    import build_pages
+    import fetch
+    run = runs[0]
+    folder = DATA / run / 'mesta'
+    data = posixpath.join(remote, 'data')
+    if run not in city_runs:
+        # hory už jsou venku, ale města ne (první zapnutí nebo přerušený přenos): běh se zpracuje znovu
+        if not (folder / 'index.json').exists():
+            fetch.main()
+        with client.open_sftp() as sftp:
+            sftp.chdir(data)
+            publish_cities(sftp, runs, city_runs)
+    elif not (folder / 'index.json').exists():
+        folder.mkdir(parents=True, exist_ok=True)
+        with client.open_sftp() as sftp:
+            sftp.chdir(data)
+            for name in ('index.json', 'summary.json'):
+                sftp.get(f'{run}/mesta/{name}', str(folder / name))
+    count = build_pages.write_city_pages(SITE, DATA, run)
+    print(f'Vygenerováno {count} stránek měst.', flush=True)
+    files = {f.relative_to(SITE).as_posix(): f for f in (SITE / 'mesta').rglob('*') if f.is_file()}
+    with client.open_sftp() as sftp:
+        sftp.chdir(remote)
+        upload(sftp, with_assets(files))
 
 
 def upload(sftp, files):
@@ -182,6 +240,7 @@ def main():
         with client.open_sftp() as sftp:
             sftp.chdir(posixpath.join(remote, 'data'))
             raw, previous = remote_runs(sftp)
+        city_runs = read_runs(raw, 'mesta')
         # Celostátní výstrahy se obnovují i bez nového běhu ALADINu.
         try:
             alerts.main()
@@ -249,9 +308,11 @@ def main():
             raise RuntimeError('ČHMÚ neposkytlo žádný úplný běh.')
         published = False
         deploy = os.environ.get('GITHUB_EVENT_NAME') not in ('schedule', 'repository_dispatch')
+        cities_due = False
         if previous and complete[0] <= max(previous):
             print('Na hostingu už je nejnovější dostupný běh.', flush=True)
-            if deploy:
+            cities_due = bool(fetch.CITIES) and complete[0] == previous[0] and previous[0] not in city_runs
+            if deploy or cities_due:
                 with client.open_sftp() as sftp:
                     sftp.chdir(posixpath.join(remote, 'data'))
                     restore_latest(sftp, raw, previous)
@@ -263,12 +324,15 @@ def main():
                 raise RuntimeError('Nový běh se nepodařilo zpracovat; hosting zůstává beze změny.')
             with client.open_sftp() as sftp:
                 sftp.chdir(posixpath.join(remote, 'data'))
-                published = publish(sftp, previous)
+                published = publish(sftp, previous, city_runs)
+                previous = read_runs((DATA / 'index.json').read_bytes())
         if published or deploy:
             build_pages.main(SITE, DATA)
             with client.open_sftp() as sftp:
                 sftp.chdir(remote)
                 upload(sftp, site_files(static=deploy))
+        if fetch.CITIES and (published or deploy or cities_due):
+            update_cities(client, remote, previous, city_runs)
 
 
 if __name__ == '__main__':

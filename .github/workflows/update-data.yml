@@ -9,6 +9,7 @@ on:
       - 'meteogram/fetch.py'
       - 'meteogram/places.json'
       - 'meteogram/resorts.json'
+      - 'meteogram/cities.json'
       - 'meteogram/hosting_known_hosts'
       - 'meteogram/build_pages.py'
       - 'meteogram/snow.py'
@@ -51,4 +52,6 @@ jobs:
           SFTP_USER: ${{ secrets.SFTP_USER }}
           SFTP_PASSWORD: ${{ secrets.SFTP_PASSWORD }}
           SFTP_REMOTE_DIR: ${{ secrets.SFTP_REMOTE_DIR }}
+          # města (/mesta/): '0' je vypne, horská část běží dál
+          METEOGRAMY_MESTA: '1'
         run: python meteogram/update_hosting.py

@@ -4,6 +4,7 @@ a vytáhne z něj časové řady pro české hory do web/data/*.json."""
 import bz2
 import json
 import math
+import os
 import re
 import shutil
 import sys
@@ -46,6 +47,9 @@ _HERE = Path(__file__).resolve().parent
 _RESORTS = json.loads((_HERE / "resorts.json").read_text()) if (_HERE / "resorts.json").exists() else []
 PLACES = json.loads((_HERE / "places.json").read_text()) + [r for r in _RESORTS if "same" not in r]
 LINKS = [{k: r[k] for k in ("name", "range", "alt", "same")} for r in _RESORTS if "same" in r]
+# města (build_cities.py): jen s METEOGRAMY_MESTA=1 (lokální server a GitHub Actions), zapisují se do <běh>/mesta/
+CITIES = (json.loads((_HERE / "cities.json").read_text())
+          if os.environ.get("METEOGRAMY_MESTA") == "1" and (_HERE / "cities.json").exists() else [])
 # uzel modelu: v okolí stanice ten s výškou nejbližší skutečné výšce (1 km vzdálenosti "stojí" 60 m výšky)
 DIST_PENALTY_M_PER_KM = 60
 # údolí pro poznání inverze: nejnižší bod modelu do VALLEY_RADIUS_KM, aspoň VALLEY_MIN_DROP_M pod uzlem stanice
@@ -95,14 +99,14 @@ def read_messages(path):
     return out
 
 
-def pick_nodes(oro, grid):
+def pick_nodes(oro, grid, places=None):
     """Pro každé místo najde uzel modelu do SEARCH_RADIUS_KM, jehož výška nejlépe odpovídá skutečné."""
     ni, nj = grid["Ni"], grid["Nj"]
     lat0, lon0 = grid["latitudeOfFirstGridPointInDegrees"], grid["longitudeOfFirstGridPointInDegrees"]
     dlat, dlon = grid["jDirectionIncrementInDegrees"], grid["iDirectionIncrementInDegrees"]
     z = oro.reshape(nj, ni) / 9.80665
     nodes = {}
-    for pl in PLACES:
+    for pl in PLACES if places is None else places:
         lat, lon = pl["lat"], pl["lon"]
         j0, i0 = round((lat - lat0) / dlat), round((lon - lon0) / dlon)
         best = None
@@ -162,8 +166,10 @@ def process_run(run, urls, dest):
         oro_msgs = read_messages(work / f"{OROGRAPHY}.grb")
         nodes = pick_nodes(oro_msgs[0][1], oro_msgs[0][2])
         valleys = pick_valleys(oro_msgs[0][1], oro_msgs[0][2], nodes)
+        city_nodes = pick_nodes(oro_msgs[0][1], oro_msgs[0][2], CITIES) if CITIES else {}
 
         series = {pid: {} for pid in nodes}
+        city_series = {pid: {} for pid in city_nodes}
         steps_all = None
         for fname, (key, conv, accum) in FIELDS.items():
             msgs = read_messages(work / f"{fname}.grb")
@@ -180,6 +186,11 @@ def process_run(run, urls, dest):
                 valley = valleys[pid]
                 if key in VALLEY_FIELDS and valley:
                     series[pid][VALLEY_FIELDS[key]] = {s: float(conv(by_step[s][valley["idx"]])) for s in by_step}
+            for pid, node in city_nodes.items():
+                vals = {s: float(conv(by_step[s][node["idx"]])) for s in by_step}
+                if accum:
+                    vals = {s: max(0.0, vals[s] - vals.get(s - 1, 0.0)) for s in steps}
+                city_series[pid][key] = vals
 
         start = datetime.strptime(run, "%Y%m%d%H").replace(tzinfo=timezone.utc)
         times = [iso(start + timedelta(hours=s)) for s in steps_all]
@@ -199,8 +210,26 @@ def process_run(run, urls, dest):
                 entry[key] = [round(vals[s], 2) for s in steps_all]
             (dest / f"{pl['id']}.json").write_text(json.dumps(entry, separators=(",", ":")))
         (dest / "index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")))
+        if CITIES:
+            write_places(dest / "mesta", start, times, steps_all, CITIES, city_nodes, city_series)
+            write_summary(dest / "mesta")
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+def write_places(dest, start, times, steps, places, nodes, series):
+    """Seznam míst bez vazby na hory (města): dest/index.json a dest/<id>.json ve stejném tvaru jako u hor."""
+    dest.mkdir(parents=True, exist_ok=True)
+    index = {"model": "ALADIN CZ", "source": "ČHMÚ – otevřená data", "run": iso(start), "places": [], "links": []}
+    for pl in places:
+        node = nodes[pl["id"]]
+        index["places"].append({**pl, "node": {"lat": round(node["lat"], 4), "lon": round(node["lon"], 4),
+                                               "alt": round(node["alt"]), "dist": round(node["dist"], 2)}})
+        entry = {"id": pl["id"], "times": times}
+        for key, vals in series[pl["id"]].items():
+            entry[key] = [round(vals[s], 2) for s in steps]
+        (dest / f"{pl['id']}.json").write_text(json.dumps(entry, separators=(",", ":")))
+    (dest / "index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")))
 
 
 def write_summary(dest):
@@ -224,7 +253,12 @@ def update_index():
             write_summary(OUT / run)
     for stale in OUT.glob("20*.json"):  # starý formát (jeden soubor na běh)
         stale.unlink()
-    (OUT / "index.json").write_text(json.dumps({"runs": runs[:KEEP_RUNS]}))
+    out = {"runs": runs[:KEEP_RUNS]}
+    # běhy, které mají i města; na hostingu klíč doplňuje až update_hosting.publish_cities
+    mesta = [r for r in out["runs"] if (OUT / r / "mesta" / "index.json").exists()]
+    if mesta:
+        out["mesta"] = mesta
+    (OUT / "index.json").write_text(json.dumps(out))
 
 
 def main(force=False):
@@ -238,7 +272,9 @@ def main(force=False):
     # nejnovější běh může být ještě rozpracovaný na serveru -> případně zkusit starší
     for run in complete[:3]:
         target = OUT / run
-        if (target / "index.json").exists() and not force:
+        # nejnovější běh stažený bez měst se zpracuje znovu; starší už ne, města dostanou až s dalším během
+        cities_missing = CITIES and run == complete[0] and not (target / "mesta" / "index.json").exists()
+        if (target / "index.json").exists() and not force and not cities_missing:
             log(f"běh {run} už je stažený")
             update_index()
             return False

@@ -34,12 +34,16 @@ def prepare_pages(root, reader=None, winters=False):
             return raw
     data = root / 'build/manual-deploy/data'
     index = reader('index.json')
-    runs = json.loads(index)['runs']
+    doc = json.loads(index)
+    runs = doc['runs']
     if not isinstance(runs, list) or not runs or any(not isinstance(run, str) or not re.fullmatch(r'20\d{8}', run) for run in runs):
         raise ValueError('Neplatný produkční seznam běhů.')
     # Vše nejdříve načteme a ověříme. Neúplný podklad se na hosting neposílá.
     payloads = {'index.json': index}
-    for path in [f'{runs[0]}/index.json', f'{runs[0]}/summary.json', 'snow.json', 'avalanche.json']:
+    # stránky měst jen tehdy, když je nejnovější produkční běh opravdu má (publikuje je update_hosting.py)
+    cities = runs[0] in (doc.get('mesta') or [])
+    for path in [f'{runs[0]}/index.json', f'{runs[0]}/summary.json', 'snow.json', 'avalanche.json',
+                 *([f'{runs[0]}/mesta/index.json', f'{runs[0]}/mesta/summary.json'] if cities else [])]:
         raw = reader(path)
         json.loads(raw)
         payloads[path] = raw
@@ -49,7 +53,7 @@ def prepare_pages(root, reader=None, winters=False):
         destination.write_bytes(raw)
     sys.path.insert(0, str(root / 'meteogram'))
     import build_pages
-    site = build_pages.main(root / 'build/manual-deploy/site', data)
+    site = build_pages.main(root / 'build/manual-deploy/site', data, cities=cities)
     if winters:
         for name in ('krkonose', 'hruby-jesenik'):
             source = root / f'web/data/historie/{name}.json'

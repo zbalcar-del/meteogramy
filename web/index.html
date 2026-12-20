@@ -386,12 +386,12 @@ select { font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); bord
 .fnotes li:target { color: var(--ink); }
 /* poznámky, zdroje a data tvoří na přehledech jeden blok zarovnaný vlevo */
 #stnotes { max-width: 1180px; margin: 30px auto 0; }
-.main:has(> #home:not([hidden]), > #stnotes:not([hidden]), > #avalanche:not([hidden]), > #snow:not([hidden]), > #about:not([hidden]), > #aladin:not([hidden]), > #privacy:not([hidden])) > .foot { max-width: 1180px; margin: 10px auto 0; text-align: left; font-size: 12px; line-height: 1.55; color: #86868b; }
-.main:has(> #home:not([hidden]), > #stnotes:not([hidden]), > #avalanche:not([hidden]), > #snow:not([hidden]), > #about:not([hidden]), > #aladin:not([hidden]), > #privacy:not([hidden])) > .foot a { color: #86868b; }
+.main:has(> #home:not([hidden]), > #cities:not([hidden]), > #stnotes:not([hidden]), > #avalanche:not([hidden]), > #snow:not([hidden]), > #about:not([hidden]), > #aladin:not([hidden]), > #privacy:not([hidden])) > .foot { max-width: 1180px; margin: 10px auto 0; text-align: left; font-size: 12px; line-height: 1.55; color: #86868b; }
+.main:has(> #home:not([hidden]), > #cities:not([hidden]), > #stnotes:not([hidden]), > #avalanche:not([hidden]), > #snow:not([hidden]), > #about:not([hidden]), > #aladin:not([hidden]), > #privacy:not([hidden])) > .foot a { color: #86868b; }
 @media (max-width: 860px) {
-  .main:has(> #home:not([hidden]), > #stnotes:not([hidden]), > #avalanche:not([hidden]), > #snow:not([hidden]), > #about:not([hidden]), > #aladin:not([hidden]), > #privacy:not([hidden])) > .foot { display: block; text-wrap: pretty; }
-  .main:has(> #home:not([hidden]), > #stnotes:not([hidden]), > #avalanche:not([hidden]), > #snow:not([hidden]), > #about:not([hidden]), > #aladin:not([hidden]), > #privacy:not([hidden])) > .foot .foot-sep { display: inline; }
-  .main:has(> #home:not([hidden]), > #stnotes:not([hidden]), > #avalanche:not([hidden]), > #snow:not([hidden]), > #about:not([hidden]), > #aladin:not([hidden]), > #privacy:not([hidden])) > .foot a { display: inline; min-height: 0; }
+  .main:has(> #home:not([hidden]), > #cities:not([hidden]), > #stnotes:not([hidden]), > #avalanche:not([hidden]), > #snow:not([hidden]), > #about:not([hidden]), > #aladin:not([hidden]), > #privacy:not([hidden])) > .foot { display: block; text-wrap: pretty; }
+  .main:has(> #home:not([hidden]), > #cities:not([hidden]), > #stnotes:not([hidden]), > #avalanche:not([hidden]), > #snow:not([hidden]), > #about:not([hidden]), > #aladin:not([hidden]), > #privacy:not([hidden])) > .foot .foot-sep { display: inline; }
+  .main:has(> #home:not([hidden]), > #cities:not([hidden]), > #stnotes:not([hidden]), > #avalanche:not([hidden]), > #snow:not([hidden]), > #about:not([hidden]), > #aladin:not([hidden]), > #privacy:not([hidden])) > .foot a { display: inline; min-height: 0; }
 }
 .main:has(> #about:not([hidden]), > #aladin:not([hidden]), > #privacy:not([hidden])) > .foot { max-width: 744px; width: calc(100% - 16px); margin-top: 30px; padding-top: 16px; border-top: 1px solid #e3e3e8; }
 @media (max-width: 600px) {
@@ -521,6 +521,8 @@ select { font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); bord
 .ck-f button:hover, .ck-f a:hover { text-decoration: underline; }
 @media (max-width: 860px) { .ck { right: 10px; bottom: 10px; left: 10px; width: auto; } }
 @media (prefers-reduced-motion: reduce) { .ck { animation: none; } }
+/* vývojová verze měst (/mesta/): bez horských ovladačů */
+.cities .side-tools, .cities .corr-wrap { display: none !important; }
 .rhead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: center; padding: 28px 0 30px 8px; }
 /* mapa pohoří vedle nadpisu: vrstevnice okolí nejvyšší stanice */
 .rmap { margin: 0; border-radius: 22px; overflow: hidden; background: var(--paper);
@@ -878,6 +880,19 @@ h1, h2 { text-wrap: balance; }
     <nav class="shelf" id="rmore" aria-label="Další pohoří"></nav>
   </section>
 
+  <section class="home" id="cities" hidden>
+    <div class="hhero">
+      <div>
+        <p class="eyebrow">Meteogramy.cz · Města</p>
+        <h1 id="ctitle">Počasí ve městech – meteogramy ALADIN</h1>
+        <p class="lead" id="clead">Hodinová předpověď modelu ALADIN pro česká města: všechny obce s rozšířenou působností a Praha. Teplota, vítr a nárazy, srážky a sníh na tři dny dopředu.</p>
+        <a class="cont" href="/"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 19.5 9 8.5l4 6.5 2.5-4 6 8.5z"/></svg>Zpět na hory</a>
+      </div>
+      <div id="ccard"></div>
+    </div>
+    <div id="clist"></div>
+  </section>
+
   <div class="sheet" id="mg" hidden>
     <div class="hero">
       <div>
@@ -1150,6 +1165,13 @@ function chartEdges() {
 }
 $("chart").addEventListener("scroll", chartEdges, { passive: true });
 new ResizeObserver(chartEdges).observe($("chart"));
+// vývojová verze měst: /mesta/ a /mesta/<město>/ mají vlastní seznam po krajích, bez vazby na horskou část webu
+const CITY = /^\/mesta(\/|$)/.test(location.pathname);
+const DATA = run => `/data/${run}/${CITY ? "mesta/" : ""}`;
+const placeHref = p => CITY ? `/mesta/${p.id}/` : `/${p.id}/`;
+const CITIES_TITLE = "Počasí ve městech – meteogramy ALADIN | Meteogramy.cz";
+const CITY_FEATURED = "praha";  // město na velké kartě v přehledu /mesta/ (v seznamu krajů pak není)
+if (CITY) document.documentElement.classList.add("cities");
 const state = { run: null, data: null, id: null, m: null, corr: false, cache: {}, sum: {}, open: new Set(), q: "", kind: "st" };
 
 // Nativní dialog drží fokus uvnitř menu. Seznam stanic se přesouvá, nikdy nekopíruje.
@@ -1256,7 +1278,7 @@ compactNavigation.addEventListener("change", () => { closeNavigation(false); pic
 function mobileContext() {
   const view = viewOf();
   $("mobile-context").textContent = view === "mg" ? currentLink()?.name || state.data?.places.find(p => p.id === pathId())?.name || "Horská předpověď"
-    : view === "/lavinova-predpoved/" ? "Lavinová předpověď" : view === "/snehove-zpravodajstvi/" ? "Sněhové zpravodajství" : view === "/zimy-na-horach/" ? "Zimy na horách" : view === "range" ? RANGE_OF[pathId()] : view === "/o-projektu/" ? "O projektu" : view === "/aladin/" ? "Model ALADIN" : view === "/ochrana-soukromi/" ? "Ochrana soukromí" : "horské meteogramy";
+    : view === "/lavinova-predpoved/" ? "Lavinová předpověď" : view === "/snehove-zpravodajstvi/" ? "Sněhové zpravodajství" : view === "/zimy-na-horach/" ? "Zimy na horách" : view === "range" ? RANGE_OF[pathId()] : view === "/o-projektu/" ? "O projektu" : view === "/aladin/" ? "Model ALADIN" : view === "/ochrana-soukromi/" ? "Ochrana soukromí" : view === "cities" ? "Města" : CITY ? "meteogramy měst" : "horské meteogramy";
 }
 
 // pořadí pohoří ve výběru
@@ -1266,6 +1288,15 @@ const RANGES = ["Krkonoše", "Jizerské hory", "Ještěd a Kozákov", "Lužické
   "Orlické hory", "Králický Sněžník", "Hrubý Jeseník", "Nízký Jeseník", "Beskydy", "Javorníky", "Hostýnské vrchy", "Bílé Karpaty"];
 
 try { state.corr = localStorage.getItem("corr") === "1"; } catch (e) {}
+// města: bod modelu je od skutečné výšky nejvýš desítky metrů, přepočet teploty nenabízíme
+if (CITY) {
+  state.corr = false;
+  document.querySelectorAll(".logo").forEach(a => a.setAttribute("href", "/mesta/"));
+  document.querySelectorAll(".side .tag, #mobile-context").forEach(el => el.textContent = "meteogramy měst");
+  $("q").placeholder = "Hledat město";
+  $("q").setAttribute("aria-label", "Hledat město nebo kraj");
+  $("site-nav").setAttribute("aria-label", "Města a nastavení předpovědi");
+}
 // oblíbené = stanice, které si za posledních 30 dní nejčastěji otevírají všichni návštěvníci (api/oblibene.php)
 const FAV_MAX = 4;
 const slug = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -1574,7 +1605,8 @@ const badgeSvg = k => `<svg viewBox="0 0 24 24" fill="none" stroke-linecap="roun
 
 // Štítky vpravo nahoře: powder alert, bude sypat, bluebird. Každý má vlastní vysvětlivku, otevřená je vždy jen jedna.
 function conditions(m, T, times) {
-  const bb = bluebirdDays(m, T, times), sd = snowDays(m, times);
+  // bluebird je lyžařský štítek, u měst ho nevyhodnocujeme
+  const bb = m.kind === "city" ? [] : bluebirdDays(m, T, times), sd = snowDays(m, times);
   const base = snowBase(m.id);
   const out = [];
   // Powder alert jen tam, kde podle měření ČHMÚ leží aspoň 75 cm, a k tomu aspoň 10 cm nového sněhu za den.
@@ -1593,9 +1625,10 @@ function conditions(m, T, times) {
   const snow = sd.filter(d => d.cm >= 2 && !powder.includes(d));
   if (snow.length) out.push({ id: "snow", cls: "snow", icon: "flake", name: "Bude sypat", when: snow[0].when, at: snow[0].i0,
     tiles: snow.map(d => ({ d: d.name, v: `≈ ${Math.round(d.cm)}`, u: "cm sněhu", x: `sněží ${d.from}–${d.to} h` })),
-    eyebrow: "Bude sypat", title: "Na horách přibude sníh",
-    text: "Model počítá se sněžením, které stojí za zmínku – aspoň 2 cm nového sněhu za den. 1 mm srážek ve formě sněhu odpovídá zhruba 1 cm prašanu.",
-    foot: `Model ALADIN pro ${isResort(m) ? "toto středisko" : "tuto stanici"}`, bands: snow, band: "❄ sněží", target: "snow", link: "V grafu srážek ↓" });
+    eyebrow: "Bude sypat", title: m.kind === "city" ? "Přibude sníh" : "Na horách přibude sníh",
+    text: m.kind === "city" ? "Model počítá se sněžením, které stojí za zmínku – aspoň 2 cm nového sněhu za den. 1 mm srážek ve formě sněhu odpovídá zhruba 1 cm nového sněhu."
+      : "Model počítá se sněžením, které stojí za zmínku – aspoň 2 cm nového sněhu za den. 1 mm srážek ve formě sněhu odpovídá zhruba 1 cm prašanu.",
+    foot: `Model ALADIN pro ${m.kind === "city" ? "toto město" : isResort(m) ? "toto středisko" : "tuto stanici"}`, bands: snow, band: "❄ sněží", target: "snow", link: "V grafu srážek ↓" });
   const inv = inversionDays(m, times);
   if (inv.length) out.push({ id: "inversion", cls: "inv", icon: "inv", name: "Inverze", when: inv[0].when, at: inv[0].i0,
     tiles: inv.map(d => ({ d: d.name, v: `+${fmtNum(d.diff)}`, u: "°C nahoře tepleji", x: `${d.from}–${d.to} h · nahoře ${deg(d.top)}, v údolí ${deg(d.low)} a mlha` })),
@@ -1666,7 +1699,8 @@ function header(m, T, times) {
   const L = currentLink();
   $("title").textContent = L ? L.name : m.name;
   const w = word(m);
-  $("sub").innerHTML = `${rangeName(m) ? rangeName(m) + " · " : ""}<b>${m.alt} m n. m.</b><a class="fn" href="#pozn-vysky-st" aria-label="Poznámka 1">1</a> · ` +
+  if (m.kind === "city") $("sub").innerHTML = `${m.kraj} · <b>${m.alt} m n. m.</b>${m.okres !== m.kraj ? ` · okres ${m.okres}` : ""}`;
+  else $("sub").innerHTML = `${rangeName(m) ? rangeName(m) + " · " : ""}<b>${m.alt} m n. m.</b><a class="fn" href="#pozn-vysky-st" aria-label="Poznámka 1">1</a> · ` +
     (L ? `lyžařské středisko, vrchol u stanice ČHMÚ ${m.name}`
       : isResort(m) ? (m.top ? "vrchol lyžařského střediska" : "lyžařské středisko") : `stanice ČHMÚ${m.since ? ` (od ${m.since})` : ""}`);
   $("pozn-vysky-st").textContent = isResort(m) ? (m.top
@@ -1676,7 +1710,8 @@ function header(m, T, times) {
   $("meta").innerHTML = `${d.model} · běh <b>${run.day}. ${run.month}. ${pad(run.hour)}:00 ${run.tz}</b> · uzel modelu ` +
     `<b>${m.node.alt} m</b>, ${fmtNum(m.node.dist, 1)} km od ${w.gen}` +
     (state.corr ? ` · teplota ${dz >= 0 ? "snížena" : "zvýšena"} o ${fmtNum(Math.abs(0.0065 * dz), 1)} °C` : "");
-  document.title = `${L ? L.name : m.name} (${m.alt} m) – ${L || isResort(m) ? "lyžařské středisko, meteogram ALADIN" : "meteogram ALADIN, předpověď počasí"} | Meteogramy.cz`;
+  document.title = m.kind === "city" ? `Počasí ${m.name} – meteogram ALADIN, předpověď po hodinách | Meteogramy.cz`
+    : `${L ? L.name : m.name} (${m.alt} m) – ${L || isResort(m) ? "lyžařské středisko, meteogram ALADIN" : "meteogram ALADIN, předpověď počasí"} | Meteogramy.cz`;
 
   // teď a příštích 24 h
   const i0 = nowIndex(times);
@@ -1730,6 +1765,12 @@ const INFO = {
   p: ["Srážky a vlhkost", "Sloupec ukazuje, kolik spadne za hodinu. Zelená část je sníh přepočtený na vodu – 1 mm odpovídá zhruba 1 cm nového sněhu. Tmavá čára je vlhkost vzduchu; kolem 100 % bývá mlha nebo nízká oblačnost."],
   m: ["Tlak", "Tlak vzduchu přepočtený na hladinu moře. Klesající tlak obvykle ohlašuje zhoršení počasí, stoupající zlepšení."],
   c: ["Oblačnost", "Tmavá plocha je nízká oblačnost – na horách často znamená mlhu. Světlá plocha je celková oblačnost, červená a modrá čára střední a vysoká. Graf ukazuje oblačnost nad místem předpovědi – při inverzi může být nahoře jasno, i když jsou údolí v mlze."],
+};
+// stejné vysvětlivky pro města (/mesta/) bez řeči o horách; horské texty výše zůstávají beze změny
+const INFO_CITY = {
+  t: ["Teplota", "Teplota vzduchu 2 m nad zemí po hodinách. Šedé pruhy označují noc, tečkovaná čára aktuální čas."],
+  w: ["Vítr", "Růžová čára je rychlost větru 10 m nad zemí, modré sloupce nejsilnější náraz během dané hodiny a červené šipky ukazují, kam vítr fouká. Orientačně: nárazy kolem 15 m/s jsou nepříjemné, od 20 m/s vydává ČHMÚ výstrahu na silný vítr."],
+  c: ["Oblačnost", "Tmavá plocha je nízká oblačnost – když sahá až k zemi, je to mlha. Světlá plocha je celková oblačnost, červená a modrá čára střední a vysoká."],
 };
 document.addEventListener("click", () => { const i = $("info"); if (i) i.style.display = "none"; document.querySelectorAll(".ib.on").forEach(g => { g.classList.remove("on"); g.setAttribute("aria-expanded", "false"); }); });
 
@@ -1941,7 +1982,7 @@ function render() {
   // vysvětlivka ⓘ: na najetí myší, na mobilu klepnutím
   box.querySelectorAll(".ib").forEach(g => {
     const show = () => {
-      const [h, t] = INFO[g.dataset.k];
+      const [h, t] = (CITY && INFO_CITY[g.dataset.k]) || INFO[g.dataset.k];
       info.innerHTML = `<b>${h}</b>${t}`;
       info.style.display = "block";
       const r = g.getBoundingClientRect(), br = box.getBoundingClientRect();
@@ -2034,7 +2075,7 @@ document.addEventListener("pointerdown", e => {
 async function summaryRows(view) {
   const run = state.run;
   if (!state.sum[run]) {
-    try { state.sum[run] = await readJSON(`/data/${run}/summary.json`); } catch (e) { return null; }
+    try { state.sum[run] = await readJSON(`${DATA(run)}summary.json`); } catch (e) { return null; }
   }
   if (state.run !== run || viewOf() !== view) return null;
   const S = state.sum[run], times = S.times.map(t => new Date(t)), i0 = nowIndex(times);
@@ -2084,6 +2125,80 @@ function shelfArrows() {
 }
 
 // úvodní stránka: souhrn všech stanic na příštích 24 h
+// velká karta jednoho místa (úvod: Praděd, města: Praha): teď, průběh teploty na celou předpověď a souhrn na 24 h
+function heroCard(fr, S, times, i0, href, sub) {
+  const p = fr.p, dz = p.alt - p.node.alt, raw = S.places[p.id].t;
+  const T = state.corr ? raw.map(v => v - 0.0065 * dz) : raw, n = T.length;
+  const W = 320, H = 88, top = 9, bot = 66, left = 27, right = 5, plotW = W - left - right;
+  const [lo, hi] = niceRange(T, 2, 4);
+  // malá rezerva nad a pod stupnicí: křivka ani tečka „teď“ se nedotknou hrany (maximum přesně 0°), a přitom se nezploští
+  const room = (hi - lo) * 0.1;
+  const X = i => left + (i + 0.5) / n * plotW, Y = v => bot - (v - lo + room) / (hi - lo + 2 * room) * (bot - top);
+  // Monotónní kubická interpolace prochází hodinovými hodnotami bez překmitů.
+  const step = plotW / n, ys = T.map(Y);
+  const slopes = ys.slice(1).map((y, i) => (y - ys[i]) / step);
+  const tangents = ys.map((y, i) => {
+    if (i === 0) return slopes[0] || 0;
+    if (i === n - 1) return slopes[i - 1] || 0;
+    const a = slopes[i - 1], b = slopes[i];
+    return a * b <= 0 ? 0 : 2 * a * b / (a + b);
+  });
+  // křivka vede od levé po pravou hranu grafu: krajní půlhodiny pokračují ve směru krajních hodin
+  const xL = left, xR = W - right, yL = ys[0] - tangents[0] * step / 2, yR = ys[n - 1] + tangents[n - 1] * step / 2;
+  let curve = `M${xL} ${yL.toFixed(2)}L${X(0).toFixed(2)} ${ys[0].toFixed(2)}`;
+  for (let i = 1; i < n; i++) {
+    curve += `C${(X(i - 1) + step / 3).toFixed(2)} ${(ys[i - 1] + tangents[i - 1] * step / 3).toFixed(2)} ` +
+      `${(X(i) - step / 3).toFixed(2)} ${(ys[i] - tangents[i] * step / 3).toFixed(2)} ${X(i).toFixed(2)} ${ys[i].toFixed(2)}`;
+  }
+  curve += `L${xR} ${yR.toFixed(2)}`;
+  const color = temperatureColor;
+  let sp = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs>` +
+    `<clipPath id="hcplot"><rect x="${left}" y="${top}" width="${plotW}" height="${bot - top}" rx="5"/></clipPath>` +
+    `<linearGradient id="hct" gradientUnits="userSpaceOnUse" x1="0" y1="${top}" x2="0" y2="${bot}">` +
+    `<stop stop-color="${color(hi)}"/><stop offset=".5" stop-color="${color((lo + hi) / 2)}"/><stop offset="1" stop-color="${color(lo)}"/></linearGradient>` +
+    `<linearGradient id="hcnight" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#e9eef6" stop-opacity=".8"/><stop offset="1" stop-color="#f3f6fa" stop-opacity=".4"/></linearGradient>` +
+          `<linearGradient id="hcfade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${color(hi)}" stop-opacity=".10"/><stop offset="1" stop-color="${color(lo)}" stop-opacity="0"/></linearGradient></defs>` +
+    `<g clip-path="url(#hcplot)">`;
+  // Noc se řídí souřadnicemi stanice; sloučené úseky nemají mezery mezi hodinami.
+  let nightStart = null;
+  for (let i = 0; i <= n; i++) {
+    const night = i < n && isNight(times[i], p.lat, p.lon);
+    if (night && nightStart === null) nightStart = i;
+    if (!night && nightStart !== null) {
+      sp += `<rect x="${left + nightStart / n * plotW}" y="${top}" width="${(i - nightStart) / n * plotW}" height="${bot - top}" fill="url(#hcnight)"/>`;
+      nightStart = null;
+    }
+  }
+  // jediná vodorovná čára: nula, jemně tečkovaná, stejně jako v aplikaci (HomeView.swift)
+  if (lo <= 0 && hi >= 0) sp += `<line x1="${left}" x2="${W - right}" y1="${Y(0)}" y2="${Y(0)}" stroke="#3c3c43" stroke-opacity=".25" stroke-width=".6" stroke-linecap="round" stroke-dasharray="1 2.5"/>`;
+  sp += `<path d="${curve}L${xR} ${bot}L${xL} ${bot}Z" fill="url(#hcfade)"/>` +
+    `<path d="${curve}" fill="none" stroke="url(#hct)" stroke-width="1.65" stroke-linecap="round"/>` +
+    `<circle cx="${X(i0)}" cy="${Y(T[i0])}" r="4.1" fill="${color(T[i0])}" fill-opacity=".12"/>` +
+    `<circle cx="${X(i0)}" cy="${Y(T[i0])}" r="2.5" fill="${color(T[i0])}" stroke="#fff" stroke-width="1.3"/></g>`;
+  for (const v of [lo, (lo + hi) / 2, hi]) {
+    sp += `<text x="${left - 6}" y="${Y(v) + 3}" text-anchor="end" font-size="8" fill="#8e8e93">${deg(v)}</text>`;
+  }
+  // Popisky dnů patří doprostřed příslušného úseku, včetně přechodu měsíce.
+  let dayStart = 0;
+  for (let i = 1; i <= n; i++) {
+    const day = local(times[dayStart]);
+    if (i < n && local(times[i]).day === day.day && local(times[i]).month === day.month) continue;
+    if ((i - dayStart) / n * plotW >= 44) {
+      sp += `<text x="${left + (dayStart + i) / 2 / n * plotW}" y="${H - 5}" text-anchor="middle" font-size="9" fill="#8e8e93">${day.wd} ${day.day}. ${day.month}.</text>`;
+    }
+    dayStart = i;
+  }
+  sp += `</svg>`;
+  const pv = fr.sn >= 0.5 ? `<em class="sn">${Math.round(fr.sn)}</em> <span>cm sněhu</span>` : `${fmtNum(fr.pr)} <span>mm</span>`;
+  return `<a class="hc" href="${href}"><div class="hc-h"><div><b>${p.name}</b><span>${sub}</span></div>` +
+    `<span class="tag" title="Čas hodinové předpovědi modelu ALADIN">Pro ${pad(local(times[i0]).hour)}:00</span></div>` +
+    `<div class="hc-now" style="--temp:${temperatureColor(fr.now)}"><b>${fmtNum(fr.now)}°</b><span>24 h: ${deg(fr.tMin)} / ${deg(fr.tMax)}</span></div>${sp}` +
+    `<dl><div><dt>Nárazy · 24 h</dt><dd><i class="gd" style="background:${gust(fr.gmax)[1]}"></i>${Math.round(fr.gmax)} <span>m/s</span></dd></div>` +
+    `<div><dt>Srážky · 24 h</dt><dd>${pv}</dd></div>` +
+    `<div><dt>Slunce · 24 h</dt><dd>${fmtNum(fr.sun)} <span>h</span></dd></div></dl>` +
+    `<div class="hc-f">Otevřít meteogram<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div></a>`;
+}
+
 async function home() {
   const run = state.run;
   const request = state.homeRequest = (state.homeRequest || 0) + 1;
@@ -2110,80 +2225,9 @@ async function home() {
   const lp = last && rows[last];
   $("hlast").innerHTML = lp ? `<a class="cont" href="/${lp.p.id}/">${PEAK}Pokračovat: ${lp.p.name} <small>${fmtNum(lp.now)}°</small></a>` : "";
 
-  // karta vybrané stanice: teď, průběh teploty na celou předpověď a souhrn na 24 h
-  const fr = rows[FEATURED_ID];
-  if (fr) {
-    const p = fr.p, dz = p.alt - p.node.alt, raw = S.places[p.id].t;
-    const T = state.corr ? raw.map(v => v - 0.0065 * dz) : raw, n = T.length;
-    const W = 320, H = 88, top = 9, bot = 66, left = 27, right = 5, plotW = W - left - right;
-    const [lo, hi] = niceRange(T, 2, 4);
-    // malá rezerva nad a pod stupnicí: křivka ani tečka „teď“ se nedotknou hrany (maximum přesně 0°), a přitom se nezploští
-    const room = (hi - lo) * 0.1;
-    const X = i => left + (i + 0.5) / n * plotW, Y = v => bot - (v - lo + room) / (hi - lo + 2 * room) * (bot - top);
-    // Monotónní kubická interpolace prochází hodinovými hodnotami bez překmitů.
-    const step = plotW / n, ys = T.map(Y);
-    const slopes = ys.slice(1).map((y, i) => (y - ys[i]) / step);
-    const tangents = ys.map((y, i) => {
-      if (i === 0) return slopes[0] || 0;
-      if (i === n - 1) return slopes[i - 1] || 0;
-      const a = slopes[i - 1], b = slopes[i];
-      return a * b <= 0 ? 0 : 2 * a * b / (a + b);
-    });
-    // křivka vede od levé po pravou hranu grafu: krajní půlhodiny pokračují ve směru krajních hodin
-    const xL = left, xR = W - right, yL = ys[0] - tangents[0] * step / 2, yR = ys[n - 1] + tangents[n - 1] * step / 2;
-    let curve = `M${xL} ${yL.toFixed(2)}L${X(0).toFixed(2)} ${ys[0].toFixed(2)}`;
-    for (let i = 1; i < n; i++) {
-      curve += `C${(X(i - 1) + step / 3).toFixed(2)} ${(ys[i - 1] + tangents[i - 1] * step / 3).toFixed(2)} ` +
-        `${(X(i) - step / 3).toFixed(2)} ${(ys[i] - tangents[i] * step / 3).toFixed(2)} ${X(i).toFixed(2)} ${ys[i].toFixed(2)}`;
-    }
-    curve += `L${xR} ${yR.toFixed(2)}`;
-    const color = temperatureColor;
-    let sp = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs>` +
-      `<clipPath id="hcplot"><rect x="${left}" y="${top}" width="${plotW}" height="${bot - top}" rx="5"/></clipPath>` +
-      `<linearGradient id="hct" gradientUnits="userSpaceOnUse" x1="0" y1="${top}" x2="0" y2="${bot}">` +
-      `<stop stop-color="${color(hi)}"/><stop offset=".5" stop-color="${color((lo + hi) / 2)}"/><stop offset="1" stop-color="${color(lo)}"/></linearGradient>` +
-      `<linearGradient id="hcnight" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#e9eef6" stop-opacity=".8"/><stop offset="1" stop-color="#f3f6fa" stop-opacity=".4"/></linearGradient>` +
-            `<linearGradient id="hcfade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${color(hi)}" stop-opacity=".10"/><stop offset="1" stop-color="${color(lo)}" stop-opacity="0"/></linearGradient></defs>` +
-      `<g clip-path="url(#hcplot)">`;
-    // Noc se řídí souřadnicemi stanice; sloučené úseky nemají mezery mezi hodinami.
-    let nightStart = null;
-    for (let i = 0; i <= n; i++) {
-      const night = i < n && isNight(times[i], p.lat, p.lon);
-      if (night && nightStart === null) nightStart = i;
-      if (!night && nightStart !== null) {
-        sp += `<rect x="${left + nightStart / n * plotW}" y="${top}" width="${(i - nightStart) / n * plotW}" height="${bot - top}" fill="url(#hcnight)"/>`;
-        nightStart = null;
-      }
-    }
-    // jediná vodorovná čára: nula, jemně tečkovaná, stejně jako v aplikaci (HomeView.swift)
-    if (lo <= 0 && hi >= 0) sp += `<line x1="${left}" x2="${W - right}" y1="${Y(0)}" y2="${Y(0)}" stroke="#3c3c43" stroke-opacity=".25" stroke-width=".6" stroke-linecap="round" stroke-dasharray="1 2.5"/>`;
-    sp += `<path d="${curve}L${xR} ${bot}L${xL} ${bot}Z" fill="url(#hcfade)"/>` +
-      `<path d="${curve}" fill="none" stroke="url(#hct)" stroke-width="1.65" stroke-linecap="round"/>` +
-      `<circle cx="${X(i0)}" cy="${Y(T[i0])}" r="4.1" fill="${color(T[i0])}" fill-opacity=".12"/>` +
-      `<circle cx="${X(i0)}" cy="${Y(T[i0])}" r="2.5" fill="${color(T[i0])}" stroke="#fff" stroke-width="1.3"/></g>`;
-    for (const v of [lo, (lo + hi) / 2, hi]) {
-      sp += `<text x="${left - 6}" y="${Y(v) + 3}" text-anchor="end" font-size="8" fill="#8e8e93">${deg(v)}</text>`;
-    }
-    // Popisky dnů patří doprostřed příslušného úseku, včetně přechodu měsíce.
-    let dayStart = 0;
-    for (let i = 1; i <= n; i++) {
-      const day = local(times[dayStart]);
-      if (i < n && local(times[i]).day === day.day && local(times[i]).month === day.month) continue;
-      if ((i - dayStart) / n * plotW >= 44) {
-        sp += `<text x="${left + (dayStart + i) / 2 / n * plotW}" y="${H - 5}" text-anchor="middle" font-size="9" fill="#8e8e93">${day.wd} ${day.day}. ${day.month}.</text>`;
-      }
-      dayStart = i;
-    }
-    sp += `</svg>`;
-    const pv = fr.sn >= 0.5 ? `<em class="sn">${Math.round(fr.sn)}</em> <span>cm sněhu</span>` : `${fmtNum(fr.pr)} <span>mm</span>`;
-    $("hcard").innerHTML = `<a class="hc" href="/${p.id}/"><div class="hc-h"><div><b>${p.name}</b><span>${p.range} · ${p.alt} m n. m.</span></div>` +
-      `<span class="tag" title="Čas hodinové předpovědi modelu ALADIN">Pro ${pad(local(times[i0]).hour)}:00</span></div>` +
-      `<div class="hc-now" style="--temp:${temperatureColor(fr.now)}"><b>${fmtNum(fr.now)}°</b><span>24 h: ${deg(fr.tMin)} / ${deg(fr.tMax)}</span></div>${sp}` +
-      `<dl><div><dt>Nárazy · 24 h</dt><dd><i class="gd" style="background:${gust(fr.gmax)[1]}"></i>${Math.round(fr.gmax)} <span>m/s</span></dd></div>` +
-      `<div><dt>Srážky · 24 h</dt><dd>${pv}</dd></div>` +
-      `<div><dt>Slunce · 24 h</dt><dd>${fmtNum(fr.sun)} <span>h</span></dd></div></dl>` +
-      `<div class="hc-f">Otevřít meteogram<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div></a>`;
-  } else $("hcard").innerHTML = "";
+  // velká karta vybrané stanice (Praděd)
+  $("hcard").innerHTML = rows[FEATURED_ID]
+    ? heroCard(rows[FEATURED_ID], S, times, i0, `/${FEATURED_ID}/`, `${rows[FEATURED_ID].p.range} · ${rows[FEATURED_ID].p.alt} m n. m.`) : "";
 
   // „nej“ dlaždice
   const tile = (r, icon, label, val, note) => `<a class="st" href="/${r.p.id}/"><div class="lb">${ICON(icon)}<span>${label}</span></div><b>${val}</b>` +
@@ -2240,6 +2284,31 @@ async function rangeView() {
   busy(["rlist", "rres"], false);
 }
 
+// přehled měst po krajích s teplotou teď a souhrnem na 24 h
+const citiesWord = n => `${n} ${n === 1 ? "město" : n < 5 ? "města" : "měst"}`;
+async function citiesView() {
+  const run = state.run, rest = state.data.places.filter(p => p.id !== CITY_FEATURED), list = groupList(rest);
+  const section = (r, html) => `<div class="sech"><h2>${r}</h2><span>${citiesWord(rest.filter(p => p.range === r).length)}</span></div><div class="hl">${html}</div>`;
+  if (!state.sum[run]) {
+    busy(["ccard"], true);
+    $("ccard").innerHTML = `<div class="hc skstack">${SK("45%", 24)}${SK("65%", 13)}${SK("40%", 52)}${SK("100%", 88)}${SK("100%", 44)}${SK("100%", 40)}</div>`;
+  }
+  if ($("clist").dataset.run !== run && !state.sum[run]) {
+    busy(["clist"], true);
+    $("clist").innerHTML = list.map(([r, ps]) => section(r, ps.map(() => `<div class="st">${SK("62%", 10)}${SK("48%", 24)}${SK("74%", 12)}${SK("58%", 12)}</div>`).join(""))).join("");
+  }
+  const sr = await summaryRows("cities");
+  if (state.run !== run || state.loadingRun || viewOf() !== "cities") return;
+  if (!sr) { loadingError(["ccard", "clist"]); return; }
+  const fr = sr.rows[CITY_FEATURED];
+  $("ccard").innerHTML = fr ? heroCard(fr, sr.S, sr.times, sr.i0, `/mesta/${fr.p.id}/`, `${fr.p.alt} m n. m.`) : "";
+  busy(["ccard"], false);
+  $("clist").innerHTML = list.map(([r, ps]) => section(r, ps.filter(p => sr.rows[p.id])
+    .map(p => card(sr.rows[p.id], `${p.alt} m n. m.`, `/mesta/${p.id}/`)).join(""))).join("");
+  $("clist").dataset.run = run;
+  busy(["clist"], false);
+}
+
 // pod meteogramem: denní přehled a text o stanici – stejný obsah generuje build_pages.py do statických stránek
 const WD = ["ne", "po", "út", "st", "čt", "pá", "so"];
 const dayFmt = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "numeric", day: "numeric", hour: "numeric", hourCycle: "h23" });
@@ -2261,12 +2330,34 @@ const km = (a, b) => {
   const r = Math.PI / 180, x = (b.lon - a.lon) * r * Math.cos((a.lat + b.lat) / 2 * r), y = (b.lat - a.lat) * r;
   return Math.hypot(x, y) * 6371;
 };
-function stationInfo(m) {
-  const dz = state.corr ? m.alt - m.node.alt : 0, run = local(new Date(state.data.run));
-  const rowsHtml = daily(m, dz).map(g => `<tr><td>${g.label}${g.from > 0 ? ` <small>od ${g.from} h</small>` : ""}</td>` +
+const dayRows = (m, dz) => daily(m, dz).map(g => `<tr><td>${g.label}${g.from > 0 ? ` <small>od ${g.from} h</small>` : ""}</td>` +
     `<td>${deg(Math.min(...g.t))} / <span class="tx">${deg(Math.max(...g.t))}</span></td><td>${Math.round(g.gust)} m/s</td>` +
     `<td>${g.prec < 0.1 ? "–" : fmtNum(g.prec) + " mm"}</td><td>${g.snow < 0.5 ? "–" : Math.round(g.snow) + " cm"}</td>` +
     `<td class="hm">${fmtNum(g.sun)} h</td></tr>`).join("");
+const DAYS_HEAD = `<h2>Předpověď po dnech</h2><table class="days"><thead><tr><th>Den</th><th>Teplota</th><th>Nárazy</th>` +
+  `<th>Srážky</th><th>Sníh</th><th class="hm">Slunce</th></tr></thead>`;
+// pod meteogramem města: denní přehled, údaje o městě a města v okolí
+function cityInfo(m) {
+  const run = local(new Date(state.data.run)), geo = v => v.toFixed(4).replace(".", ",");
+  const near = state.data.places.filter(p => p.id !== m.id).sort((a, b) => km(m, a) - km(m, b)).slice(0, 6);
+  return `<div>${DAYS_HEAD}<tbody>${dayRows(m, 0)}</tbody></table>` +
+    `<p class="src">Model ALADIN CZ, běh ${run.day}. ${run.month}. ${pad(run.hour)}:00 ${run.tz}. Teplota ve výšce uzlu modelu ${m.node.alt} m.</p></div>` +
+    `<div><h2>O městě</h2><dl class="spec">${[
+      ["Kraj", m.kraj],
+      ...(m.okres !== m.kraj ? [["Okres", m.okres]] : []),
+      ["Nadmořská výška", `${m.alt} m n. m. (střed města)`],
+      ["Souřadnice", `${geo(m.lat)}° s. š., ${geo(m.lon)}° v. d.`],
+      ["Bod modelu", `${m.node.alt} m n. m., ${fmtNum(m.node.dist, 1)} km od středu města`],
+      ["Model", "ALADIN CZ, ČHMÚ"],
+      ["Předpověď", "3 dny po hodinách, 4× denně"],
+      ["Veličiny", "teplota, vítr a nárazy, srážky, sníh, vlhkost, tlak, oblačnost"],
+    ].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>` +
+    `<h2>Města v okolí</h2><nav class="near" aria-label="Města v okolí">${near.map(p => `<a href="/mesta/${p.id}/">${p.name} <small>${fmtNum(km(m, p), 0)} km</small></a>`).join("")}</nav>` +
+    `<a class="more" href="/mesta/">Všechna města →</a></div>`;
+}
+function stationInfo(m) {
+  const dz = state.corr ? m.alt - m.node.alt : 0, run = local(new Date(state.data.run));
+  const rowsHtml = dayRows(m, dz);
   const resort = isResort(m), w = word(m);
   const near = placesOf(resort ? "ar" : "st").filter(p => p.id !== m.id && !p.link).sort((a, b) => km(m, a) - km(m, b)).slice(0, 6);
   const station = resort && placesOf("st").sort((a, b) => km(m, a) - km(m, b))[0];
@@ -2297,14 +2388,14 @@ function stationInfo(m) {
 const PAGES = { "/lavinova-predpoved/": "Lavinová předpověď – Krkonoše a Jeseníky | Meteogramy.cz", "/snehove-zpravodajstvi/": "Sněhové zpravodajství – výška sněhu na horách | Meteogramy.cz", "/o-projektu/": "O projektu – Meteogramy.cz", "/aladin/": "Meteogramy ALADIN – předpověď modelu ALADIN pro české hory | Meteogramy.cz", "/ochrana-soukromi/": "Ochrana soukromí – Meteogramy.cz", "/zimy-na-horach/": "Zimy na horách – Krkonoše a Hrubý Jeseník | Meteogramy.cz" };
 const HOME_TITLE = "Meteogramy.cz – meteogramy ALADIN pro české hory";
 const pagePath = () => location.pathname.replace(/\/?$/, "/");
-const pathId = () => decodeURIComponent(pagePath().slice(1, -1));
+const pathId = () => decodeURIComponent(pagePath().slice(CITY ? 7 : 1, -1));
 const RANGE_OF = Object.fromEntries(RANGES.map(r => [slug(r), r]));
 // hovorový název pohoří, jak ho lidé hledají (jen do titulku)
 const RANGE_ALSO = { "Hrubý Jeseník": "Jeseníky" };
 // starší odkazy /#stanice vedou na /stanice/
 if (pagePath() === "/" && location.hash.length > 1) history.replaceState(null, "", `/${location.hash.slice(1)}/`);
 // co zobrazit: stránka z PAGES, úvod (/), pohoří (/krkonose/) nebo meteogram stanice (/praded/)
-const viewOf = () => PAGES[pagePath()] ? pagePath() : pagePath() === "/" ? "home" : RANGE_OF[pathId()] ? "range" : "mg";
+const viewOf = () => CITY ? (pathId() ? "mg" : "cities") : PAGES[pagePath()] ? pagePath() : pagePath() === "/" ? "home" : RANGE_OF[pathId()] ? "range" : "mg";
 
 // přepne pohled podle adresy; meteogram se při návratu překreslí na správnou šířku
 function route() {
@@ -2312,8 +2403,10 @@ function route() {
   const v = viewOf();
   mobileContext();
   $("mg").hidden = $("sinfo").hidden = $("stnotes").hidden = v !== "mg";
+  if (CITY) $("stnotes").hidden = true;
   $("home").hidden = v !== "home";
   $("range").hidden = v !== "range";
+  $("cities").hidden = v !== "cities";
   $("about").hidden = v !== "/o-projektu/";
   $("aladin").hidden = v !== "/aladin/";
   $("privacy").hidden = v !== "/ochrana-soukromi/";
@@ -2334,7 +2427,15 @@ function route() {
     return v === "/lavinova-predpoved/" ? window.MeteogramAvalanche.open() : v === "/zimy-na-horach/" ? window.MeteogramWinters.open() : window.MeteogramSnow.open();
   }
   // Dokud se načítá seznam stanic nového běhu, nepoužíváme data předchozího.
-  if (state.loadingRun && (v === "home" || v === "range" || v === "mg")) { skeletonView(); return; }
+  if (state.loadingRun && (v === "home" || v === "range" || v === "mg" || v === "cities")) { skeletonView(); return; }
+  if (v === "cities") {
+    scrollPageTo(0);
+    document.title = CITIES_TITLE;
+    state.id = state.counted = null;
+    if (!state.data) return;
+    picker();
+    return citiesView();
+  }
   if (v === "mg") {
     const id = pathId();
     if (state.data && id !== state.id) return show(id);
@@ -2366,7 +2467,9 @@ document.addEventListener("click", e => {
   if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
   const href = a.getAttribute("href");
   // stránky webu (/, /praded/, /krkonose/, /o-projektu/) přepínáme bez nového načtení
-  if (!/^\/([a-z0-9-]+\/)?(\?stredisko=[a-z0-9-]+)?$/.test(href)) return;
+  // města a hory jsou oddělené: přechod mezi nimi načte stránku znovu
+  if (CITY ? !/^\/mesta\/([a-z0-9-]+\/)?$/.test(href)
+    : !/^\/([a-z0-9-]+\/)?(\?stredisko=[a-z0-9-]+)?$/.test(href) || href.startsWith("/mesta/")) return;
   e.preventDefault();
   go(href);
 });
@@ -2420,6 +2523,7 @@ function skeletonView() {
   const v = viewOf();
   if (v === "home") skeletonHome();
   else if (v === "mg") skeleton();
+  else if (v === "cities" && !$("clist").children.length) { $("clist").innerHTML = `<div class="hl" id="cl-sk"></div>`; loadingCards("cl-sk", 8); }
   else if (v === "range") {
     const name = RANGE_OF[pathId()];
     if (!state.data && $("rlist").dataset.r === name && $("rlist").children.length) return;
@@ -2436,7 +2540,7 @@ function loadingError(ids) {
   });
 }
 function viewError() {
-  const ids = viewOf() === "home" ? ["hcard", "hl", "favs"] : viewOf() === "range" ? ["rlist"] : viewOf() === "mg" ? ["chart", "sinfo"] : [];
+  const ids = viewOf() === "home" ? ["hcard", "hl", "favs"] : viewOf() === "range" ? ["rlist"] : viewOf() === "cities" ? ["ccard", "clist"] : viewOf() === "mg" ? ["chart", "sinfo"] : [];
   busy(["title", "sub", "meta", "stats", "sinfo", "chart", "picker", "ddbtn"], false);
   if (viewOf() === "mg") {
     $("title").textContent = "Předpověď není dostupná";
@@ -2481,25 +2585,25 @@ async function show(id) {
   // střediska přibyla později: starší běh modelu je ještě nemá, otevře se nejnovější
   if (!ps.some(x => x.id === id) && state.runs && state.run !== state.runs[0]) { loadRun(state.runs[0]); return; }
   const meta = ps.find(x => x.id === id) || ps.find(x => x.id === DEFAULT_ID) || ps[0];
-  if (meta.id !== id) history.replaceState(null, "", `/${meta.id}/`);
+  if (meta.id !== id) history.replaceState(null, "", placeHref(meta));
   const key = `${state.run}/${meta.id}`;
   if (!state.cache[key]) {
     const t = setTimeout(() => { if (current()) skeleton(); }, 120);
-    try { state.cache[key] = await readJSON(`/data/${key}.json`); }
+    try { state.cache[key] = await readJSON(`${DATA(state.run)}${meta.id}.json`); }
     catch (e) { if (current()) viewError(); return; }
     finally { clearTimeout(t); }
   }
   if (!current()) return;
   // návštěva se počítá jednou za otevření stanice, ne při přepnutí běhu modelu
-  if (state.counted !== meta.id) { countVisit(meta.id); state.counted = meta.id; }
+  if (state.counted !== meta.id && !CITY) { countVisit(meta.id); state.counted = meta.id; }
   state.id = meta.id;
-  try { localStorage.setItem("last", meta.id); } catch (e) {}
+  if (!CITY) try { localStorage.setItem("last", meta.id); } catch (e) {}
   state.m = { ...meta, ...state.cache[key] };
-  loadSnowObs();
+  if (!CITY) loadSnowObs();
   state.open.add(meta.range);
-  syncKind(meta);
+  if (!CITY) syncKind(meta);
   render();
-  $("sinfo").innerHTML = stationInfo(state.m);
+  $("sinfo").innerHTML = CITY ? cityInfo(state.m) : stationInfo(state.m);
   picker();
   revealCurrent();
   busy(["title", "sub", "meta", "stats", "chart", "sinfo"], false);
@@ -2510,11 +2614,12 @@ const FEATURED_ID = "praded";  // stanice na kartě v úvodu
 const PEAK = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 19.5 9 8.5l4 6.5 2.5-4 6 8.5z"/></svg>`;
 const fold = t => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+const TOWN = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 20.5h18M4.5 20.5v-9l4.5-3 4.5 3v9M13.5 20.5V6.5l6-3v17"/><path d="M8 14.5h2M16.5 9.5v.01M16.5 13.5v.01" stroke-linecap="round"/></svg>`;
 const GONDOLA = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5 21 3M12 4.6V8"/><rect x="6" y="8" width="12" height="11" rx="2.5"/><path d="M6 13.5h12"/></svg>`;
 const STATION_NOTE = "Uvedená výška je nadmořská výška meteorologické stanice ČHMÚ, ne vrcholu hory. Stanice často stojí pod vrcholem, v sedle nebo u horské chaty.";
 // lyžařské středisko (build_resorts.py): předpověď pro vrchol areálu; „link“ = středisko s vrcholem u stanice, vede na ni
 const isResort = p => p.kind === "resort";
-const word = m => isResort(m) ? (m.top ? { nom: "vrchol", gen: "vrcholu", here: "U tohoto střediska" } : { nom: "středisko", gen: "střediska", here: "U tohoto střediska" })
+const word = m => m.kind === "city" ? { nom: "město", gen: "města", here: "U tohoto města" } : isResort(m) ? (m.top ? { nom: "vrchol", gen: "vrcholu", here: "U tohoto střediska" } : { nom: "středisko", gen: "střediska", here: "U tohoto střediska" })
   : { nom: "stanice", gen: "stanice", here: "U této stanice" };
 const rangeName = m => m.range === "Ostatní" ? "" : m.range;
 const resortsWord = n => n === 1 ? "lyžařské středisko" : n < 5 ? "lyžařská střediska" : "lyžařských středisek";
@@ -2544,7 +2649,9 @@ function placesOf(kind) {
   if (kind !== "ar") return ps.filter(p => !isResort(p));
   return [...ps.filter(isResort), ...siteLinks().map(l => ({ ...l, id: l.same, link: true }))];
 }
-const groupList = ps => [...new Set(ps.map(p => p.range))]
+const byName = (a, b) => a.localeCompare(b, "cs");
+const groupList = ps => CITY ? [...new Set(ps.map(p => p.range))].sort(byName)
+  .map(r => [r, ps.filter(p => p.range === r).sort((a, b) => byName(a.name, b.name))]) : [...new Set(ps.map(p => p.range))]
   .map(r => [r, ps.filter(p => p.range === r).sort((a, b) => b.alt - a.alt)])
   .sort((a, b) => (a[0] === "Ostatní") - (b[0] === "Ostatní") || b[1][0].alt - a[1][0].alt);
 // pohoří od toho s nejvyšší stanicí, ve skupině stanice od nejvyšší (stejně jako groups() v build_pages.py)
@@ -2580,7 +2687,7 @@ function picker() {
     const open = q || state.open.has(r);
     html += `<div class="grp${open ? " open" : ""}"><button class="gh" data-r="${r}" aria-expanded="${!!open}">${chev}<span>${r}</span><small>${hits.length}</small></button>` +
       `<div class="items"><div>${hits.map(p =>
-        `<a class="pk${p.id === state.id && p.name === onName ? " on" : ""}"${p.id === state.id && p.name === onName ? ' aria-current="page"' : ""} href="${p.link ? linkHref(p, byId.get(p.id)) : `/${p.id}/`}">${isResort(p) || p.link ? GONDOLA : PEAK}<span class="nm"><span class="in">${p.name}</span></span><small>${p.alt} m</small></a>`).join("")}</div></div></div>`;
+        `<a class="pk${p.id === state.id && p.name === onName ? " on" : ""}"${p.id === state.id && p.name === onName ? ' aria-current="page"' : ""} href="${p.link ? linkHref(p, byId.get(p.id)) : placeHref(p)}">${p.kind === "city" ? TOWN : isResort(p) || p.link ? GONDOLA : PEAK}<span class="nm"><span class="in">${p.name}</span></span><small>${p.alt} m</small></a>`).join("")}</div></div></div>`;
   }
   // nic ve zvoleném druhu, ale ve druhém ano: nabídnout přepnutí
   const other = state.kind === "ar" ? "st" : "ar";
@@ -2703,7 +2810,7 @@ async function loadRun(run) {
   skeletonView();
   skeletonSidebar();
   let data;
-  try { data = await readJSON(`/data/${run}/index.json`); }
+  try { data = await readJSON(`${DATA(run)}index.json`); }
   catch (e) {
     if (request !== state.runRequest) return false;
     state.loadingRun = false;
@@ -2717,6 +2824,8 @@ async function loadRun(run) {
   }
   if (request !== state.runRequest) return false;
   state.run = run;
+  // města se v seznamu řadí do krajů (skupina = kraj)
+  if (CITY) data.places.forEach(p => p.range = p.kraj);
   state.data = data;
   state.loadingRun = false;
   state.failedRun = null;
@@ -2776,9 +2885,10 @@ async function init() {
     skeletonView();
     skeletonSidebar();
     const idx = await readJSON("/data/index.json");
-    if (!idx.runs?.length) throw new Error("Chybí běhy modelu");
-    state.runs = idx.runs;
-    if (await loadRun(idx.runs[0])) runsDropdown(idx.runs);
+    const runs = CITY ? idx.mesta : idx.runs;
+    if (!runs?.length) throw new Error("Chybí běhy modelu");
+    state.runs = runs;
+    if (await loadRun(runs[0])) runsDropdown(runs);
   } catch (e) {
     state.loadingRun = false;
     $("picker").textContent = "Stanice se nepodařilo načíst.";

@@ -45,5 +45,14 @@ class SharedAssetsTest(unittest.TestCase):
             self.assertEqual(len(files), 4)
 
 
+class CityOrderTest(unittest.TestCase):
+    def test_czech_alphabet(self):
+        # č a ch jsou samostatná písmena, mezera před písmenem (jako localeCompare v prohlížeči)
+        names = ['Chomutov', 'Cheb', 'Česká Lípa', 'Hodonín', 'Brno', 'Nové Město nad Metují', 'Nové Město na Moravě', 'Ústí nad Labem', 'Uherský Brod']
+        self.assertEqual(sorted(names, key=build_pages.cs_key),
+                         ['Brno', 'Česká Lípa', 'Hodonín', 'Cheb', 'Chomutov', 'Nové Město na Moravě', 'Nové Město nad Metují',
+                          'Uherský Brod', 'Ústí nad Labem'])
+
+
 if __name__ == '__main__':
     unittest.main()
