@@ -351,6 +351,14 @@ select { font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); bord
 .about .eyebrow { font-size: 14px; font-weight: 600; color: #86868b; margin: 0 0 10px; }
 .about h1 { font-size: 48px; line-height: 1.08; letter-spacing: -.03em; font-weight: 700; margin: 0 0 18px; }
 .about .lead { font-size: 21px; line-height: 1.45; color: #6e6e73; margin: 0 0 36px; }
+/* rozcestník hory / města na stránce o modelu ALADIN; karta i tlačítko jako velká karta v úvodu (.hc) */
+.about .ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--card-gap); margin: 0 0 40px; }
+.about .way { display: flex; flex-direction: column; color: inherit; line-height: 1.45; }
+.about .way:hover { text-decoration: none; }
+.way-h { display: flex; align-items: center; gap: 10px; }
+.way-h svg { width: 26px; height: 26px; flex: 0 0 auto; color: var(--accent); }
+.way-h b { font-size: 26px; line-height: 1.15; letter-spacing: -.02em; }
+.way p { flex: 1 0 auto; margin: 8px 0 0; font-size: 15px; color: #6e6e73; text-wrap: pretty; }
 .about .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--card-gap); margin: 0 0 40px; }
 .about .fact { background: #fff; border-radius: 18px; padding: 18px 20px; }
 .about .fact b { display: block; font-size: 30px; line-height: 1.1; letter-spacing: -.02em; }
@@ -521,7 +529,7 @@ select { font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); bord
 .ck-f button:hover, .ck-f a:hover { text-decoration: underline; }
 @media (max-width: 860px) { .ck { right: 10px; bottom: 10px; left: 10px; width: auto; } }
 @media (prefers-reduced-motion: reduce) { .ck { animation: none; } }
-/* vývojová verze měst (/mesta/): bez horských ovladačů */
+/* města (/mesta/): bez horských ovladačů */
 .cities .side-tools, .cities .corr-wrap { display: none !important; }
 .rhead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: center; padding: 28px 0 30px 8px; }
 /* mapa pohoří vedle nadpisu: vrstevnice okolí nejvyšší stanice */
@@ -562,7 +570,7 @@ select { font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); bord
   .about { padding-top: 16px; }
   .about h1 { font-size: 34px; }
   .about .lead { font-size: 18px; }
-  .about .facts { grid-template-columns: 1fr; }
+  .about .facts, .about .ways { grid-template-columns: 1fr; }
   .about .dedic figcaption { padding: 56px 20px 18px; }
   .about .dedic b { font-size: 24px; }
   .about .dedic small { right: 16px; bottom: 18px; }
@@ -1041,7 +1049,19 @@ h1, h2 { text-wrap: balance; }
   <article class="about" id="aladin" hidden>
     <p class="eyebrow">Model ALADIN</p>
     <h1>Meteogramy ALADIN.</h1>
-    <p class="lead">Hodinová předpověď modelu ALADIN pro české hory v&nbsp;podobě klasického meteogramu. Pro všechny, kdo hledají meteogramy ALADIN tak, jak je znali z&nbsp;webu ČHMÚ.</p>
+    <p class="lead">Hodinová předpověď modelu ALADIN pro česká města i&nbsp;hory v&nbsp;podobě klasického meteogramu. Pro všechny, kdo hledají meteogramy ALADIN tak, jak je znali z&nbsp;webu ČHMÚ.</p>
+    <nav class="ways" aria-label="Meteogramy ALADIN pro hory a města">
+      <a class="hc way" href="/">
+        <div class="way-h"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 19.5 9 8.5l4 6.5 2.5-4 6 8.5z"/></svg><b>Hory</b></div>
+        <p>109 horských stanic ČHMÚ a 123 lyžařských středisek podle pohoří.</p>
+        <div class="hc-f">Meteogramy pro hory<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+      </a>
+      <a class="hc way" href="/mesta/">
+        <div class="way-h"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 20.5h18M4.5 20.5v-9l4.5-3 4.5 3v9M13.5 20.5V6.5l6-3v17"/><path d="M8 14.5h2M16.5 9.5v.01M16.5 13.5v.01" stroke-linecap="round"/></svg><b>Města</b></div>
+        <p>206 měst podle krajů, od Prahy po města v&nbsp;pohraničí.</p>
+        <div class="hc-f">Meteogramy pro města<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+      </a>
+    </nav>
     <div class="facts">
       <div class="fact"><b>2,3 km</b><span>rozlišení modelu ALADIN CZ</span></div>
       <div class="fact"><b>4× denně</b><span>nový výpočet předpovědi</span></div>
@@ -1051,7 +1071,7 @@ h1, h2 { text-wrap: balance; }
     <section>
       <h2>Co je ALADIN.</h2>
       <p>ALADIN je numerický model předpovědi počasí pro omezenou oblast. Vyvíjí ho společně řada evropských meteorologických služeb a Český hydrometeorologický ústav se na jeho vývoji podílí od začátku 90.&nbsp;let. ČHMÚ z&nbsp;něj počítá verzi ALADIN CZ pro střední Evropu v&nbsp;síti 2,3 km, čtyřikrát denně, vždy na tři dny dopředu.</p>
-      <p>Jemná síť modelu dobře zachytí české hory: rozdíl mezi údolím a hřebenem, vítr na exponovaných vrcholech i to, kde napadne sníh a kde bude pršet.</p>
+      <p>Díky jemné síti se předpověď liší i&nbsp;mezi místy, která jsou od sebe jen pár kilometrů. Ve městech ukáže, kdy přijde déšť, zesílí vítr nebo se ochladí. Na horách zachytí rozdíl mezi údolím a hřebenem, vítr na exponovaných vrcholech i&nbsp;to, kde napadne sníh a kde bude pršet.</p>
     </section>
     <section>
       <h2>Klasický meteogram ALADIN.</h2>
@@ -1059,13 +1079,16 @@ h1, h2 { text-wrap: balance; }
     </section>
     <section>
       <h2>Kde najdete meteogramy ALADIN.</h2>
-      <p>Meteogramy.cz zpracovávají otevřená data modelu ALADIN CZ pro horské meteorologické stanice ČHMÚ a lyžařská střediska. Každé místo má vlastní stránku s&nbsp;meteogramem a předpovědí po dnech, například <a href="/snezka-postovna/">Sněžka</a>, <a href="/lucni-bouda/">Luční bouda</a>, <a href="/praded/">Praděd</a>, <a href="/lysa-hora/">Lysá hora</a>, <a href="/klinovec/">Klínovec</a> nebo <a href="/churanov/">Churáňov</a>.</p>
-      <p>Meteogramy ALADIN podle pohoří: <a href="/krkonose/">Krkonoše</a>, <a href="/hruby-jesenik/">Hrubý Jeseník</a>, <a href="/beskydy/">Beskydy</a>, <a href="/sumava/">Šumava</a>, <a href="/krusne-hory/">Krušné hory</a>, <a href="/jizerske-hory/">Jizerské hory</a> a <a href="/orlicke-hory/">Orlické hory</a>.</p>
+      <p>Meteogramy.cz zpracovávají otevřená data modelu ALADIN CZ pro česká města, horské meteorologické stanice ČHMÚ a lyžařská střediska. Každé místo má vlastní stránku s&nbsp;meteogramem a předpovědí po dnech.</p>
+      <p><b>Města:</b> <a href="/mesta/praha/">Praha</a>, <a href="/mesta/brno/">Brno</a>, <a href="/mesta/ostrava/">Ostrava</a>, <a href="/mesta/plzen/">Plzeň</a>, <a href="/mesta/liberec/">Liberec</a>, <a href="/mesta/olomouc/">Olomouc</a>, <a href="/mesta/ceske-budejovice/">České Budějovice</a>, <a href="/mesta/hradec-kralove/">Hradec Králové</a>, <a href="/mesta/pardubice/">Pardubice</a>, <a href="/mesta/usti-nad-labem/">Ústí nad Labem</a>, <a href="/mesta/zlin/">Zlín</a>, <a href="/mesta/jihlava/">Jihlava</a>, <a href="/mesta/karlovy-vary/">Karlovy Vary</a> a&nbsp;<a href="/mesta/">všechna další města podle krajů</a>.</p>
+      <p><b>Hory:</b> <a href="/snezka-postovna/">Sněžka</a>, <a href="/lucni-bouda/">Luční bouda</a>, <a href="/praded/">Praděd</a>, <a href="/lysa-hora/">Lysá hora</a>, <a href="/klinovec/">Klínovec</a> nebo <a href="/churanov/">Churáňov</a>.</p>
+      <p><b>Pohoří:</b> <a href="/krkonose/">Krkonoše</a>, <a href="/hruby-jesenik/">Hrubý Jeseník</a>, <a href="/beskydy/">Beskydy</a>, <a href="/sumava/">Šumava</a>, <a href="/krusne-hory/">Krušné hory</a>, <a href="/jizerske-hory/">Jizerské hory</a> a <a href="/orlicke-hory/">Orlické hory</a>.</p>
     </section>
     <section>
       <h2>Jak číst předpověď ALADIN.</h2>
-      <p>Model terén vyhlazuje, takže jsou v&nbsp;něm hory nižší, na nejvyšších vrcholech i o&nbsp;víc než sto metrů. Přepínačem nad grafy proto teplotu přepočítáte na skutečnou výšku stanice nebo vrcholu střediska. Pro každé místo vybíráme v&nbsp;okruhu 1,5 km bod modelu, jehož výška mu nejlépe odpovídá.</p>
-      <p>Jde o&nbsp;automatickou předpověď bez zásahu meteorologa. Před túrou sledujte i&nbsp;<a href="https://www.chmi.cz/" target="_blank" rel="noopener">výstrahy ČHMÚ</a> a aktuální podmínky na místě. Víc o&nbsp;zpracování dat najdete v&nbsp;části <a href="/o-projektu/">O projektu</a>.</p>
+      <p>Pro každé místo vybíráme v&nbsp;okruhu 1,5 km bod modelu, jehož výška mu nejlépe odpovídá. U&nbsp;měst se od výšky centra liší nejvýš o&nbsp;desítky metrů, takže teplotu čtete rovnou z&nbsp;grafu.</p>
+      <p>Na horách model terén vyhlazuje, nejvyšší vrcholy jsou v&nbsp;něm nižší i&nbsp;o&nbsp;víc než sto metrů. Přepínačem nad grafy proto teplotu přepočítáte na skutečnou výšku stanice nebo vrcholu střediska.</p>
+      <p>Jde o&nbsp;automatickou předpověď bez zásahu meteorologa. Sledujte proto i&nbsp;<a href="https://www.chmi.cz/" target="_blank" rel="noopener">výstrahy ČHMÚ</a> a před túrou také aktuální podmínky na místě. Víc o&nbsp;zpracování dat najdete v&nbsp;části <a href="/o-projektu/">O projektu</a>.</p>
       <p class="note">Data: <a href="https://opendata.chmi.cz/meteorology/weather/nwp_aladin/" target="_blank" rel="noopener">ČHMÚ – otevřená data, model ALADIN CZ</a> · <a href="https://creativecommons.org/licenses/by/4.0/deed.cs" target="_blank" rel="noopener">CC BY 4.0</a>. Meteogramy.cz nejsou oficiální službou ČHMÚ.</p>
     </section>
   </article>
@@ -1165,7 +1188,7 @@ function chartEdges() {
 }
 $("chart").addEventListener("scroll", chartEdges, { passive: true });
 new ResizeObserver(chartEdges).observe($("chart"));
-// vývojová verze měst: /mesta/ a /mesta/<město>/ mají vlastní seznam po krajích, bez vazby na horskou část webu
+// města: /mesta/ a /mesta/<město>/ mají vlastní seznam po krajích, bez vazby na horskou část webu
 const CITY = /^\/mesta(\/|$)/.test(location.pathname);
 const DATA = run => `/data/${run}/${CITY ? "mesta/" : ""}`;
 const placeHref = p => CITY ? `/mesta/${p.id}/` : `/${p.id}/`;
@@ -2385,7 +2408,7 @@ function stationInfo(m) {
     (rangePage ? `<a class="more" href="/${slug(m.range)}/">${resort ? "Střediska a stanice" : "Všechny stanice"}: ${m.range} →</a>` : "") + `</div>`;
 }
 
-const PAGES = { "/lavinova-predpoved/": "Lavinová předpověď – Krkonoše a Jeseníky | Meteogramy.cz", "/snehove-zpravodajstvi/": "Sněhové zpravodajství – výška sněhu na horách | Meteogramy.cz", "/o-projektu/": "O projektu – Meteogramy.cz", "/aladin/": "Meteogramy ALADIN – předpověď modelu ALADIN pro české hory | Meteogramy.cz", "/ochrana-soukromi/": "Ochrana soukromí – Meteogramy.cz", "/zimy-na-horach/": "Zimy na horách – Krkonoše a Hrubý Jeseník | Meteogramy.cz" };
+const PAGES = { "/lavinova-predpoved/": "Lavinová předpověď – Krkonoše a Jeseníky | Meteogramy.cz", "/snehove-zpravodajstvi/": "Sněhové zpravodajství – výška sněhu na horách | Meteogramy.cz", "/o-projektu/": "O projektu – Meteogramy.cz", "/aladin/": "Meteogramy ALADIN – předpověď počasí pro města a hory | Meteogramy.cz", "/ochrana-soukromi/": "Ochrana soukromí – Meteogramy.cz", "/zimy-na-horach/": "Zimy na horách – Krkonoše a Hrubý Jeseník | Meteogramy.cz" };
 const HOME_TITLE = "Meteogramy.cz – meteogramy ALADIN pro české hory";
 const pagePath = () => location.pathname.replace(/\/?$/, "/");
 const pathId = () => decodeURIComponent(pagePath().slice(CITY ? 7 : 1, -1));

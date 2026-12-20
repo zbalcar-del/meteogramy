@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
+import build_pages
 import fetch
 import update_hosting
 
@@ -116,6 +117,25 @@ class FetchCitiesTest(unittest.TestCase):
         self.assertEqual(self.process([{'id': 'praha'}]), [NEW])
         self.assertEqual(self.process([{'id': 'praha'}], failing=(NEW,)), [NEW])
         self.assertEqual(self.process([]), [])
+
+
+class CityPagesTest(unittest.TestCase):
+    def test_pages_are_open_to_search_engines(self):
+        cities = [{**c, 'node': {'lat': c['lat'], 'lon': c['lon'], 'alt': c['alt'], 'dist': 0.3}}
+                  for c in build_pages.city_list() if c['id'] in ('praha', 'brno')]
+        times = [f'2026-12-20T{h:02d}:00:00Z' for h in range(12, 24)]
+        row = {'t': [1.0] * 12, 'gust': [5.0] * 12, 'prec': [0.0] * 12, 'snow': [0.0] * 12, 'sun': [0] * 12}
+        with tempfile.TemporaryDirectory() as tmp:
+            data, out = Path(tmp) / 'data', Path(tmp) / 'site'
+            (data / NEW / 'mesta').mkdir(parents=True)
+            (data / NEW / 'index.json').write_text(json.dumps({'places': []}))
+            (data / NEW / 'mesta/index.json').write_text(json.dumps({'run': times[0], 'places': cities}))
+            (data / NEW / 'mesta/summary.json').write_text(json.dumps({'times': times, 'places': {c['id']: row for c in cities}}))
+            self.assertEqual(build_pages.write_city_pages(out, data, NEW), 3)
+            for path in ('mesta', 'mesta/brno'):
+                html = (out / path / 'index.html').read_text()
+                self.assertNotIn('noindex', html)
+                self.assertIn(f'<link rel="canonical" href="https://meteogramy.cz/{path}/">', html)
 
 
 if __name__ == '__main__':

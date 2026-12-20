@@ -327,7 +327,7 @@ def main():
                 published = publish(sftp, previous, city_runs)
                 previous = read_runs((DATA / 'index.json').read_bytes())
         if published or deploy:
-            build_pages.main(SITE, DATA)
+            build_pages.main(SITE, DATA, list_cities=bool(fetch.CITIES))
             with client.open_sftp() as sftp:
                 sftp.chdir(remote)
                 upload(sftp, site_files(static=deploy))

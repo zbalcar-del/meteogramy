@@ -29,8 +29,8 @@ WD = ['po', 'út', 'st', 'čt', 'pá', 'so', 'ne']
 PAGES = {
     'o-projektu': ('O projektu – Meteogramy.cz',
                    'Odkud jsou data, jak meteogramy ALADIN pro české hory vznikají a jak číst předpověď z modelu.'),
-    'aladin': ('Meteogramy ALADIN – předpověď modelu ALADIN pro české hory | Meteogramy.cz',
-               'Meteogramy ALADIN v klasické podobě: co je model ALADIN ČHMÚ, jak číst meteogram a kde najdete hodinovou předpověď ALADIN pro horské stanice a lyžařská střediska.'),
+    'aladin': ('Meteogramy ALADIN – předpověď počasí pro města a hory | Meteogramy.cz',
+               'Meteogramy ALADIN v klasické podobě: co je model ALADIN ČHMÚ, jak číst meteogram a kde najdete hodinovou předpověď ALADIN pro česká města, horské stanice a lyžařská střediska.'),
     'ochrana-soukromi': ('Ochrana soukromí – Meteogramy.cz',
                          'Jak Meteogramy.cz nakládají s údaji a cookies. Web používáte bez účtu; návštěvnost měříme pomocí Google Analytics jen s vaším souhlasem.'),
 }
@@ -424,8 +424,13 @@ def cities_word(n):
     return f'{n} {"město" if n == 1 else "města" if n < 5 else "měst"}'
 
 
+def city_list():
+    """Seznam měst (build_cities.py) pro sitemap a llms.txt: nezávisí na tom, zda jsou po ruce data běhu."""
+    return json.loads((ROOT / 'meteogram' / 'cities.json').read_text())
+
+
 def write_city_pages(out, data, run_id):
-    """Města: /mesta/ a /mesta/<město>/, zatím noindex a mimo sitemap. Vrací počet stránek (0 = běh města nemá).
+    """Města: /mesta/ a /mesta/<město>/. Vrací počet stránek (0 = běh města nemá).
     Stejný obsah jako citiesView() a cityInfo() v index.html."""
     folder = data / run_id / 'mesta'
     if not (folder / 'index.json').exists():
@@ -437,8 +442,6 @@ def write_city_pages(out, data, run_id):
     places = json.loads((data / run_id / 'index.json').read_text())['places']
     template = fill_counts((WEB / 'index.html').read_text(), places)
     template = template.replace('<html lang="cs">', '<html lang="cs" class="cities">', 1)
-    if 'name="robots" content="noindex' not in template:
-        template = template.replace('<link rel="canonical"', '<meta name="robots" content="noindex">\n<link rel="canonical"', 1)
     template = template.replace('<div class="tag">horské meteogramy</div>', '<div class="tag">meteogramy měst</div>', 1)
     template = template.replace('id="mobile-context">horské meteogramy<', 'id="mobile-context">meteogramy měst<', 1)
     template = re.sub(r'<a class="logo" href="/"', '<a class="logo" href="/mesta/"', template)
@@ -491,7 +494,9 @@ def fill_counts(template, places):
     return template
 
 
-def main(out=ROOT / 'build' / 'site', data=WEB / 'data', cities=False):
+def main(out=ROOT / 'build' / 'site', data=WEB / 'data', cities=False, list_cities=None):
+    """cities: vygeneruje i stránky měst. list_cities: uvede města v sitemap a llms.txt; výchozí podle cities.
+    update_hosting.py je jen uvádí, stránky měst publikuje zvlášť až po horách."""
     template = (WEB / 'index.html').read_text()
     hidden = 'name="robots" content="noindex' in template
     runs = json.loads((data / 'index.json').read_text())['runs']
@@ -510,6 +515,8 @@ def main(out=ROOT / 'build' / 'site', data=WEB / 'data', cities=False):
     out.mkdir(parents=True)
     modified = run
     urls = []
+    cities = cities and (data / runs[0] / 'mesta' / 'index.json').exists()
+    listed = city_list() if (cities if list_cities is None else list_cities) else []
 
     # úvod
     template = fill_counts(template, places)
@@ -600,6 +607,8 @@ def main(out=ROOT / 'build' / 'site', data=WEB / 'data', cities=False):
     write_winters_page(out, modified)
     urls.append(AVALANCHE_PATH)
     urls.append(WINTERS_PATH)
+    if listed:
+        urls += ['/mesta/', *(f'/mesta/{c["id"]}/' for c in listed)]
     write(out, '404.html', not_found())
     lastmods = {u: snow_modified or modified if u == SNOW_PATH else modified for u in urls}
     lastmods[AVALANCHE_PATH] = avalanche_modified or modified
@@ -644,6 +653,8 @@ def main(out=ROOT / 'build' / 'site', data=WEB / 'data', cities=False):
         *[f'- [{p["name"]}]({SITE}/{p["id"]}/): {p["range"] + ", " if p["range"] != "Ostatní" else ""}{p["alt"]} m n. m.'
           for r, ps in groups(resorts) for p in ps],
         '',
+        *(['## Města', '', f'[Přehled měst podle krajů]({SITE}/mesta/). Předpověď pro střed města.', '',
+           *[f'- [{c["name"]}]({SITE}/mesta/{c["id"]}/): {c["kraj"]}, {c["alt"]} m n. m.' for c in listed], ''] if listed else []),
         '## Další',
         '',
         f'- [Lavinová předpověď]({SITE}{AVALANCHE_PATH}): bulletiny Horské služby pro Krkonoše a Jeseníky',
@@ -654,9 +665,8 @@ def main(out=ROOT / 'build' / 'site', data=WEB / 'data', cities=False):
         f'- [Ochrana soukromí]({SITE}/ochrana-soukromi/)',
         '',
     ]))
-    # města jen na požádání (update_hosting.py je publikuje zvlášť až po horách); do sitemap ani llms.txt zatím nepatří
     n_cities = write_city_pages(out, data, runs[0]) if cities else 0
-    print(f'Vygenerováno {len(urls)} stránek do {out}.' + (f' Města: {n_cities} stránek.' if n_cities else ''), flush=True)
+    print(f'Vygenerováno {len(urls) - (len(listed) + 1 if listed else 0)} stránek do {out}.' + (f' Města: {n_cities} stránek.' if n_cities else ''), flush=True)
     return out
 
 
