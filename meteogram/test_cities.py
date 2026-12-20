@@ -137,6 +137,8 @@ class CityPagesTest(unittest.TestCase):
                 self.assertNotIn('noindex', html)
                 self.assertIn(f'<link rel="canonical" href="https://meteogramy.cz/{path}/">', html)
 
+            self.assertIn('<h1 id="title">Počasí Brno <span>– meteogram ALADIN</span></h1>', html)
+
 
 if __name__ == '__main__':
     unittest.main()

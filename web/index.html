@@ -199,6 +199,8 @@ select { font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); bord
 .hero { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px 24px; flex-wrap: wrap;
   padding: 24px 28px 20px; }
 .hero h1 { margin: 0; font-size: 32px; line-height: 1.08; font-weight: 700; letter-spacing: -.022em; }
+/* u měst je v nadpisu i „meteogram ALADIN“, tišeji než název (build_pages.write_city_pages) */
+.hero h1 span { font-size: .7em; font-weight: 600; letter-spacing: -.015em; color: #86868b; }
 .hero .sub { margin-top: 6px; color: #6e6e73; font-size: 15px; }
 .hero .sub b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .daylight { display: flex; align-items: center; gap: 18px; margin-left: auto; padding-bottom: 2px; }
@@ -1720,7 +1722,8 @@ function header(m, T, times) {
   const run = local(new Date(d.run));
   const dz = m.alt - m.node.alt;
   const L = currentLink();
-  $("title").textContent = L ? L.name : m.name;
+  if (m.kind === "city") $("title").innerHTML = `Počasí ${m.name} <span>– meteogram ALADIN</span>`;
+  else $("title").textContent = L ? L.name : m.name;
   const w = word(m);
   if (m.kind === "city") $("sub").innerHTML = `${m.kraj} · <b>${m.alt} m n. m.</b>${m.okres !== m.kraj ? ` · okres ${m.okres}` : ""}`;
   else $("sub").innerHTML = `${rangeName(m) ? rangeName(m) + " · " : ""}<b>${m.alt} m n. m.</b><a class="fn" href="#pozn-vysky-st" aria-label="Poznámka 1">1</a> · ` +

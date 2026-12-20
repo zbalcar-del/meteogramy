@@ -463,7 +463,7 @@ def write_city_pages(out, data, run_id):
         path = f'/mesta/{c["id"]}/'
         okres = f' · okres {escape(c["okres"])}' if c['okres'] != c['kraj'] else ''
         html = visible(template, {'mg', 'sinfo'})
-        html = fill(html, 'title', escape(c['name']))
+        html = fill(html, 'title', f'Počasí {escape(c["name"])} <span>– meteogram ALADIN</span>')
         html = fill(html, 'sub', f'{escape(c["kraj"])} · <b>{c["alt"]} m n. m.</b>{okres}')
         html = fill(html, 'sinfo', city_info(c, cities, summary['places'].get(c['id']), times, run))
         title = f'Počasí {c["name"]} – meteogram ALADIN, předpověď po hodinách | Meteogramy.cz'
