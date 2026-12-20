@@ -190,12 +190,20 @@ function ranked($map, $label) {
     return $out;
 }
 
+// část webu podle adresy stránky; stejné dělení jako section() v api/stats.php
+function section_of($path) {
+    if (strpos($path, '/mesta/') === 0) return 'mesta';
+    return in_array($path, ['/o-projektu/', '/aladin/', '/ochrana-soukromi/', 'ostatní'], true) ? 'spolecne' : 'hory';
+}
+
 // Data přehledu za posledních $span dní (a stejně dlouhé předchozí období pro srovnání).
 function dashboard($span, $ROOT, $STATS) {
     $today = strtotime('today');
-    $cur = ['pv' => 0, 'uv' => 0, 'app' => 0, 'pages' => [], 'refs' => [], 'dev' => [], 'br' => [], 'os' => [], 'consent' => [], 'hours' => array_fill(0, 24, 0)];
+    $cur = ['pv' => 0, 'uv' => 0, 'app' => 0, 'pages' => [], 'refs' => [], 'dev' => [], 'br' => [], 'os' => [], 'consent' => [], 'cast' => [], 'hours' => array_fill(0, 24, 0)];
     $prev = ['pv' => 0, 'uv' => 0, 'days' => 0];
     $daily = [];
+    $castPv = ['hory' => 0, 'mesta' => 0, 'spolecne' => 0];   // zobrazení po částech webu, i zpětně
+    $castOld = false;   // období zasahuje do doby, kdy web měl jen hory
     for ($i = 2 * $span - 1; $i >= 0; $i--) {
         $ts = strtotime("-$i days", $today);
         $d = read_json("$STATS/days/" . date('Y-m-d', $ts) . '.json');
@@ -205,9 +213,15 @@ function dashboard($span, $ROOT, $STATS) {
             if (isset($d['pv'])) $prev['days']++;
             continue;
         }
-        $daily[] = [date('Y-m-d', $ts), $d['uv'] ?? 0, $d['pv'] ?? 0];
+        // starší dny bez rozdělení: města ještě nebyla, všechny návštěvy patří horám
+        if (!isset($d['cast'])) {
+            $castOld = $castOld || !empty($d['uv']);
+            $d['cast'] = ['hory' => $d['uv'] ?? 0];
+        }
+        $daily[] = [date('Y-m-d', $ts), $d['uv'] ?? 0, $d['pv'] ?? 0, $d['cast']['hory'] ?? 0, $d['cast']['mesta'] ?? 0];
+        foreach ($d['pages'] ?? [] as $key => $v) $castPv[section_of((string)$key)] += $v;
         foreach (['pv', 'uv', 'app'] as $k) $cur[$k] += $d[$k] ?? 0;
-        foreach (['pages', 'refs', 'dev', 'br', 'os', 'consent'] as $k)
+        foreach (['pages', 'refs', 'dev', 'br', 'os', 'consent', 'cast'] as $k)
             foreach ($d[$k] ?? [] as $key => $v) $cur[$k][$key] = ($cur[$k][$key] ?? 0) + $v;
         foreach ($d['hours'] ?? [] as $h => $v) $cur['hours'][$h] += $v;
     }
@@ -266,6 +280,7 @@ function dashboard($span, $ROOT, $STATS) {
         'today' => ['uv' => $todayStats['uv'] ?? 0, 'pv' => $todayStats['pv'] ?? 0],
         'mobile' => ($cur['dev']['mobil'] ?? 0) + ($cur['dev']['tablet'] ?? 0),
         'daily' => $daily, 'hours' => $cur['hours'],
+        'cast' => ['uv' => (object)$cur['cast'], 'pv' => $castPv, 'old' => $castOld],
         // stránky: [název, počet, pohoří stanice, „pohoří“ u stránky pohoří nebo „město“]
         'pages' => array_map(fn($x) => [$names[$x[0]] ?? $x[0], $x[1], $subOf[$x[0]] ?? ''], ranked($cur['pages'], fn($k) => $k)),
         'refs' => ranked($cur['refs'], fn($k) => $refNames[$k] ?? $k),
@@ -420,6 +435,7 @@ if (isset($_GET['data'])) {
 
 // ikony ve stylu webu (tah 2,4 px na mřížce 24 px, viz ICONS v index.html)
 const ICONS = [
+    'mountain' => '<path d="M2.5 20 9.5 6l4 7.5L16 9l5.5 11z"/>',
     'user' => '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     'eye' => '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     'clock' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -587,6 +603,7 @@ header { display: flex; align-items: center; gap: 14px 20px; flex-wrap: wrap; ma
 .fig b { display: block; margin-top: 4px; font-size: 22px; font-weight: 600; letter-spacing: -.015em; font-variant-numeric: tabular-nums; line-height: 1.15; }
 .fig .sx { margin-top: 3px; font-size: 12px; color: #6e6e73; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fig .sx em { font-style: normal; color: var(--ink); font-weight: 600; }
+.card .sub { margin: 18px 0 4px; }
 .foot { margin: 10px 0 0; font-size: 12px; color: #8e8e93; }
 .foot em { font-style: normal; color: var(--ink-2); font-weight: 600; }
 @media (max-width: 680px) { .figs { grid-template-columns: minmax(0, 1fr); } }
@@ -749,6 +766,7 @@ button { font: inherit; border: 0; cursor: pointer; }
     <?= tile('mobile', 'phone', 'Z mobilu a tabletu') ?>
   </section>
 
+  <section class="card top" data-slot="cast"><?= head('mountain', 'Hory a města', '· kolik lidí se dívá na kterou část webu') ?><div class="body"></div></section>
   <section class="card" data-slot="daily"><?= head('chart', 'Návštěvy po dnech', '· každý návštěvník jednou za den') ?><div class="body"></div></section>
   <section class="card gap" data-slot="hours"><?= head('clock', 'Během dne', '· zobrazení podle hodiny') ?><div class="body"></div></section>
   <div class="g2">
@@ -975,20 +993,28 @@ function render(d) {
 
   charts.length = 0;
   const every = span <= 7 ? 1 : span <= 30 ? 5 : span <= 90 ? 14 : 61;
-  mountChart("daily", columns(d.daily.map(([iso, uv, pv]) => ({ axis: day(iso, span <= 7), v: uv, title: day(iso),
-    lines: [["Návštěvy", num(uv)], ["Zobrazení", num(pv)]] })), every));
+  mountChart("daily", columns(d.daily.map(([iso, uv, pv, hory, mesta]) => ({ axis: day(iso, span <= 7), v: uv, title: day(iso),
+    lines: [["Návštěvy", num(uv)], ["z toho hory", num(hory)], ["z toho města", num(mesta)], ["Zobrazení", num(pv)]] })), every));
   mountChart("hours", columns(d.hours.map((v, h) => ({ axis: String(h), v, title: `${h}:00–${h + 1}:00`, lines: [["Zobrazení", num(v)]] })), 6));
   $('[data-slot="pages"] .body').innerHTML = rows(d.pages, { limit: 10, path: true });
   $('[data-slot="refs"] .body').innerHTML = donut(d.refs, "návštěv");
   for (const k of ["dev", "br", "os"]) $(`[data-slot="${k}"] .body`).innerHTML = rows(d[k], { percent: true });
   $('[data-slot="fav"] .body').innerHTML = rows(d.fav, { limit: 10 });
 
+  const fig = (label, value, sub) => `<div class="fig"><div class="lb"><span>${label}</span></div><b>${value}</b><div class="sx">${sub}</div></div>`;
+  // hory a města: lidé (každý jednou za den, kdo viděl obojí, je v obou) a zobrazení stránek
+  const cu = k => d.cast.uv[k] || 0, people = cu("hory") + cu("mesta") - cu("oba"), castPv = d.cast.pv;
+  const part = (label, k) => fig(label, num(cu(k)), `<em>${pct(cu(k), people)}</em> návštěv`);
+  const views = [["Hory", castPv.hory], ["Města", castPv.mesta], ["Společné stránky", castPv.spolecne, "O projektu, Model ALADIN, Ochrana soukromí"]].filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+  $('[data-slot="cast"] .body').innerHTML = `<div class="figs">${part("Dívají se na hory", "hory")}${part("Dívají se na města", "mesta")}${part("Z toho na obojí", "oba")}</div>` +
+    `<div class="lb sub"><span>Zobrazení stránek</span></div>` + rows(views) +
+    (d.cast.old ? '<p class="foot">Města jsou na webu od 20. 12. 2026, dřívější návštěvy proto patří horám.</p>' : "");
+
   // cookies: zobrazení lišty a rozhodnutí v ní
   const c = d.consent, cv = k => c[k] || 0;
   const yes = cv("all") + cv("custom-yes"), no = cv("no") + cv("custom-no"), decided = yes + no;
   const outcomes = [["Přijmout vše", cv("all")], ["Odmítnout", cv("no")], ["Vlastní výběr s analytikou", cv("custom-yes")],
     ["Vlastní výběr bez analytiky", cv("custom-no")], ["Zavřeno křížkem bez volby", cv("closed")]].filter(x => x[1]).sort((a, b) => b[1] - a[1]);
-  const fig = (label, value, sub) => `<div class="fig"><div class="lb"><span>${label}</span></div><b>${value}</b><div class="sx">${sub}</div></div>`;
   $('[data-slot="consent"] .body').innerHTML = !cv("shown") && !outcomes.length ? '<p class="empty">Zatím žádná data.</p>' :
     `<div class="figs">${fig("Lišta se ukázala", num(cv("shown")), "nových návštěvníků bez uložené volby")}` +
     fig("Souhlas s analytikou", pct(yes, decided), `<em>${num(yes)}</em> z ${num(decided)} rozhodnutí`) +

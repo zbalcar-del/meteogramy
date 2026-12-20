@@ -56,6 +56,12 @@ function source($ref) {
     return $host;
 }
 
+// část webu: města, hory, nebo '' u společných stránek (stejné dělení má section_of() ve správě webu)
+function section($path) {
+    if (strpos($path, '/mesta/') === 0) return 'mesta';
+    return in_array($path, ['/o-projektu/', '/aladin/', '/ochrana-soukromi/'], true) ? '' : 'hory';
+}
+
 function device($ua) {
     if (preg_match('/iPad|Tablet|Android(?!.*Mobile)/i', $ua)) return 'tablet';
     if (preg_match('/Mobi|iPhone|iPod|Android/i', $ua)) return 'mobil';
@@ -109,24 +115,37 @@ if (!is_file("$dir/.htaccess")) file_put_contents("$dir/.htaccess",
 // Denní sůl a otisky dnešních návštěvníků. Se změnou dne se obojí zahodí.
 $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
 $cleanup = false;
-$new = update("$dir/visitors.json", function (&$v) use ($day, $ip, $ua, &$cleanup) {
+$section = section($path);
+$cast = [];   // co tímto zobrazením u návštěvníka dnes přibylo: hory, mesta, oba
+$new = update("$dir/visitors.json", function (&$v) use ($day, $ip, $ua, $section, &$cleanup, &$cast) {
     if (($v['day'] ?? '') !== $day) {
         $v = ['day' => $day, 'salt' => bin2hex(random_bytes(16)), 'seen' => []];
         $cleanup = true;
     }
     $id = substr(hash('sha256', $v['salt'] . "\n" . $ip . "\n" . $ua), 0, 16);
-    if (isset($v['seen'][$id])) return false;
-    $v['seen'][$id] = 1;
-    return true;
+    // u otisku jen bity: 1 = dnes byl na webu, 2 = viděl hory, 4 = viděl města, 8 = zapsáno už s rozdělením
+    $before = (int)($v['seen'][$id] ?? 0);
+    if ($before === 1) $before = 3;   // otisk ze dne nasazení, kdy se ještě nerozlišovalo: patří horám
+    $after = $before | 9 | (['hory' => 2, 'mesta' => 4][$section] ?? 0);
+    if ($after === $before) return false;
+    $v['seen'][$id] = $after;
+    if (($after ^ $before) & 6) {
+        $cast[] = $section;
+        if (($after & 6) === 6) $cast[] = 'oba';
+    }
+    return $before === 0;
 });
 
 $ref = (string)($_POST['r'] ?? '');
-update("$dir/days/$day.json", function (&$d) use ($new, $path, $ref, $ua) {
+update("$dir/days/$day.json", function (&$d) use ($new, $path, $ref, $ua, $cast) {
     $d['pv'] = ($d['pv'] ?? 0) + 1;
     $hour = (int)date('G');
     $d['hours'] = $d['hours'] ?? array_fill(0, 24, 0);
     $d['hours'][$hour]++;
     add($d['pages'], $path);
+    // návštěvníci hor, měst a obojího: každý nejvýš jednou za den; dnešní návštěvy z doby před rozdělením patří horám
+    if (!isset($d['cast'])) $d['cast'] = empty($d['uv']) ? [] : ['hory' => $d['uv']];
+    foreach ($cast as $c) add($d['cast'], $c);
     if ($new) {
         // zdroj, zařízení a prohlížeč se počítají jednou za návštěvníka a den
         $d['uv'] = ($d['uv'] ?? 0) + 1;
