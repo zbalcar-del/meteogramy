@@ -32,11 +32,16 @@ concurrency:
   group: update-aladin-data
   cancel-in-progress: false
 
+# Firewall hostingu nepustí část IP adres GitHubu (spojení vyprší), i když web běží. Opakovat pokus ze stejného
+# stroje pak nemá smysl: další pokus proto běží jako nová úloha, tedy na jiném stroji s jinou adresou.
+# Chybu (a e-mail) ohlásí až poslední pokus.
 jobs:
-  update:
+  pokus1:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    steps:
+    outputs: &outputs
+      vysledek: ${{ steps.publikace.outcome }}
+    steps: &steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -46,6 +51,8 @@ jobs:
       - name: Instalace závislostí
         run: python -m pip install eccodes numpy paramiko
       - name: Kontrola a publikace dat a stránek
+        id: publikace
+        continue-on-error: ${{ github.job != 'pokus4' }}
         env:
           SFTP_HOST: ${{ secrets.SFTP_HOST }}
           SFTP_PORT: ${{ secrets.SFTP_PORT }}
@@ -55,3 +62,26 @@ jobs:
           # města (/mesta/): '0' je vypne, horská část běží dál
           METEOGRAMY_MESTA: '1'
         run: python meteogram/update_hosting.py
+
+  pokus2:
+    needs: pokus1
+    if: ${{ !cancelled() && needs.pokus1.result != 'skipped' && needs.pokus1.outputs.vysledek != 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs: *outputs
+    steps: *steps
+
+  pokus3:
+    needs: pokus2
+    if: ${{ !cancelled() && needs.pokus2.result != 'skipped' && needs.pokus2.outputs.vysledek != 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs: *outputs
+    steps: *steps
+
+  pokus4:
+    needs: pokus3
+    if: ${{ !cancelled() && needs.pokus3.result != 'skipped' && needs.pokus3.outputs.vysledek != 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps: *steps

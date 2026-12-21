@@ -23,8 +23,9 @@ SKIP = ('data/', 'api/stats/')
 # otisky nahraných souborů na hostingu; nahrává se jen to, co se od minula změnilo
 MANIFEST = '.deploy-manifest.json'
 RUN = re.compile(r'20\d{8}')
-# pauzy mezi pokusy o připojení k hostingu v sekundách; celkem přečkají výpadek kolem 10 minut
-CONNECT_WAITS = (20, 60, 120, 240)
+# pauzy mezi pokusy o připojení k hostingu v sekundách; delší výpadek řeší
+# další pokus na jiném stroji (viz update-data.yml)
+CONNECT_WAITS = (20, 60)
 
 
 def read_runs(raw, key='runs'):
